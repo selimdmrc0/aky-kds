@@ -41,9 +41,9 @@ aky-kds/
 
 | Aşama | Hafta | Odak | Durum |
 | --- | --- | --- | --- |
-| 1 | 5 | Proje tanımı, veri erişimi, etiket stratejisi, mimari, ER | 🟡 Devam ediyor |
-| 2 | 7 | Veri hazırlama, baseline (lojistik regresyon) | ⬜ |
-| 3 | 9 | XGBoost, kalibrasyon, SHAP, FastAPI servisi | ⬜ |
+| 1 | 5 | Proje tanımı, veri erişimi, etiket stratejisi, mimari, ER | ✅ Tamamlandı |
+| 2 | 7 | Veri hazırlama, baseline (lojistik regresyon) | ✅ Tamamlandı |
+| 3 | 9 | XGBoost, kalibrasyon, SHAP, FastAPI servisi | 🟡 Sıradaki |
 | 4 | 11 | Backend, veritabanı, hekim paneli | ⬜ |
 | 5 | 13 | Tahlil yükleme modülü, entegrasyon, test | ⬜ |
 | 6 | 14 | Final değerlendirme ve gösterim | ⬜ |
