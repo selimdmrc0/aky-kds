@@ -1,0 +1,453 @@
+{
+  "dataset": "v1",
+  "n_val": 664,
+  "target_max_top1_error": 0.2,
+  "min_auto_cases": 10,
+  "selected_threshold": 0.65,
+  "met_target": true,
+  "report_initial_threshold": 0.75,
+  "summary_at_selected": {
+    "confidence_only": {
+      "threshold": 0.65,
+      "n_auto": 569,
+      "coverage": 0.8569,
+      "top1_accuracy_auto": 0.8137,
+      "top1_error_auto": 0.1863,
+      "top3_accuracy_auto": 0.9631,
+      "top3_error_auto": 0.0369
+    },
+    "service_rule_strict": {
+      "threshold": 0.65,
+      "n_auto": 49,
+      "coverage": 0.0738,
+      "top1_accuracy_auto": 0.6735,
+      "top1_error_auto": 0.3265,
+      "top3_accuracy_auto": 0.898,
+      "top3_error_auto": 0.102
+    },
+    "service_rule_core": {
+      "threshold": 0.65,
+      "n_auto": 281,
+      "coverage": 0.4232,
+      "top1_accuracy_auto": 0.8078,
+      "top1_error_auto": 0.1922,
+      "top3_accuracy_auto": 0.9644,
+      "top3_error_auto": 0.0356
+    }
+  },
+  "summary_at_0_75": {
+    "confidence_only": {
+      "threshold": 0.75,
+      "n_auto": 446,
+      "coverage": 0.6717,
+      "top1_accuracy_auto": 0.8587,
+      "top1_error_auto": 0.1413,
+      "top3_accuracy_auto": 0.9709,
+      "top3_error_auto": 0.0291
+    },
+    "service_rule_strict": {
+      "threshold": 0.75,
+      "n_auto": 31,
+      "coverage": 0.0467,
+      "top1_accuracy_auto": 0.7097,
+      "top1_error_auto": 0.2903,
+      "top3_accuracy_auto": 0.9032,
+      "top3_error_auto": 0.0968
+    },
+    "service_rule_core": {
+      "threshold": 0.75,
+      "n_auto": 231,
+      "coverage": 0.3479,
+      "top1_accuracy_auto": 0.8528,
+      "top1_error_auto": 0.1472,
+      "top3_accuracy_auto": 0.9784,
+      "top3_error_auto": 0.0216
+    }
+  },
+  "curves": {
+    "confidence_only": [
+      {
+        "threshold": 0.3,
+        "n_auto": 664,
+        "coverage": 1.0,
+        "top1_accuracy_auto": 0.7726,
+        "top1_error_auto": 0.2274,
+        "top3_accuracy_auto": 0.9518,
+        "top3_error_auto": 0.0482
+      },
+      {
+        "threshold": 0.35,
+        "n_auto": 662,
+        "coverage": 0.997,
+        "top1_accuracy_auto": 0.7734,
+        "top1_error_auto": 0.2266,
+        "top3_accuracy_auto": 0.9517,
+        "top3_error_auto": 0.0483
+      },
+      {
+        "threshold": 0.4,
+        "n_auto": 657,
+        "coverage": 0.9895,
+        "top1_accuracy_auto": 0.7793,
+        "top1_error_auto": 0.2207,
+        "top3_accuracy_auto": 0.9543,
+        "top3_error_auto": 0.0457
+      },
+      {
+        "threshold": 0.45,
+        "n_auto": 648,
+        "coverage": 0.9759,
+        "top1_accuracy_auto": 0.7824,
+        "top1_error_auto": 0.2176,
+        "top3_accuracy_auto": 0.9552,
+        "top3_error_auto": 0.0448
+      },
+      {
+        "threshold": 0.5,
+        "n_auto": 635,
+        "coverage": 0.9563,
+        "top1_accuracy_auto": 0.789,
+        "top1_error_auto": 0.211,
+        "top3_accuracy_auto": 0.9559,
+        "top3_error_auto": 0.0441
+      },
+      {
+        "threshold": 0.55,
+        "n_auto": 619,
+        "coverage": 0.9322,
+        "top1_accuracy_auto": 0.7981,
+        "top1_error_auto": 0.2019,
+        "top3_accuracy_auto": 0.9564,
+        "top3_error_auto": 0.0436
+      },
+      {
+        "threshold": 0.6,
+        "n_auto": 597,
+        "coverage": 0.8991,
+        "top1_accuracy_auto": 0.7956,
+        "top1_error_auto": 0.2044,
+        "top3_accuracy_auto": 0.9581,
+        "top3_error_auto": 0.0419
+      },
+      {
+        "threshold": 0.65,
+        "n_auto": 569,
+        "coverage": 0.8569,
+        "top1_accuracy_auto": 0.8137,
+        "top1_error_auto": 0.1863,
+        "top3_accuracy_auto": 0.9631,
+        "top3_error_auto": 0.0369
+      },
+      {
+        "threshold": 0.7,
+        "n_auto": 523,
+        "coverage": 0.7877,
+        "top1_accuracy_auto": 0.8337,
+        "top1_error_auto": 0.1663,
+        "top3_accuracy_auto": 0.9675,
+        "top3_error_auto": 0.0325
+      },
+      {
+        "threshold": 0.75,
+        "n_auto": 446,
+        "coverage": 0.6717,
+        "top1_accuracy_auto": 0.8587,
+        "top1_error_auto": 0.1413,
+        "top3_accuracy_auto": 0.9709,
+        "top3_error_auto": 0.0291
+      },
+      {
+        "threshold": 0.8,
+        "n_auto": 328,
+        "coverage": 0.494,
+        "top1_accuracy_auto": 0.8628,
+        "top1_error_auto": 0.1372,
+        "top3_accuracy_auto": 0.9756,
+        "top3_error_auto": 0.0244
+      },
+      {
+        "threshold": 0.85,
+        "n_auto": 152,
+        "coverage": 0.2289,
+        "top1_accuracy_auto": 0.8947,
+        "top1_error_auto": 0.1053,
+        "top3_accuracy_auto": 0.9737,
+        "top3_error_auto": 0.0263
+      },
+      {
+        "threshold": 0.9,
+        "n_auto": 8,
+        "coverage": 0.012,
+        "top1_accuracy_auto": 1.0,
+        "top1_error_auto": 0.0,
+        "top3_accuracy_auto": 1.0,
+        "top3_error_auto": 0.0
+      },
+      {
+        "threshold": 0.95,
+        "n_auto": 0,
+        "coverage": 0.0,
+        "top1_accuracy_auto": null,
+        "top1_error_auto": null,
+        "top3_accuracy_auto": null,
+        "top3_error_auto": null
+      }
+    ],
+    "service_rule_strict": [
+      {
+        "threshold": 0.3,
+        "n_auto": 77,
+        "coverage": 0.116,
+        "top1_accuracy_auto": 0.5974,
+        "top1_error_auto": 0.4026,
+        "top3_accuracy_auto": 0.8961,
+        "top3_error_auto": 0.1039
+      },
+      {
+        "threshold": 0.35,
+        "n_auto": 75,
+        "coverage": 0.113,
+        "top1_accuracy_auto": 0.6,
+        "top1_error_auto": 0.4,
+        "top3_accuracy_auto": 0.8933,
+        "top3_error_auto": 0.1067
+      },
+      {
+        "threshold": 0.4,
+        "n_auto": 74,
+        "coverage": 0.1114,
+        "top1_accuracy_auto": 0.6081,
+        "top1_error_auto": 0.3919,
+        "top3_accuracy_auto": 0.8919,
+        "top3_error_auto": 0.1081
+      },
+      {
+        "threshold": 0.45,
+        "n_auto": 69,
+        "coverage": 0.1039,
+        "top1_accuracy_auto": 0.6087,
+        "top1_error_auto": 0.3913,
+        "top3_accuracy_auto": 0.8986,
+        "top3_error_auto": 0.1014
+      },
+      {
+        "threshold": 0.5,
+        "n_auto": 60,
+        "coverage": 0.0904,
+        "top1_accuracy_auto": 0.6333,
+        "top1_error_auto": 0.3667,
+        "top3_accuracy_auto": 0.9,
+        "top3_error_auto": 0.1
+      },
+      {
+        "threshold": 0.55,
+        "n_auto": 54,
+        "coverage": 0.0813,
+        "top1_accuracy_auto": 0.6852,
+        "top1_error_auto": 0.3148,
+        "top3_accuracy_auto": 0.9074,
+        "top3_error_auto": 0.0926
+      },
+      {
+        "threshold": 0.6,
+        "n_auto": 53,
+        "coverage": 0.0798,
+        "top1_accuracy_auto": 0.6792,
+        "top1_error_auto": 0.3208,
+        "top3_accuracy_auto": 0.9057,
+        "top3_error_auto": 0.0943
+      },
+      {
+        "threshold": 0.65,
+        "n_auto": 49,
+        "coverage": 0.0738,
+        "top1_accuracy_auto": 0.6735,
+        "top1_error_auto": 0.3265,
+        "top3_accuracy_auto": 0.898,
+        "top3_error_auto": 0.102
+      },
+      {
+        "threshold": 0.7,
+        "n_auto": 43,
+        "coverage": 0.0648,
+        "top1_accuracy_auto": 0.6977,
+        "top1_error_auto": 0.3023,
+        "top3_accuracy_auto": 0.9302,
+        "top3_error_auto": 0.0698
+      },
+      {
+        "threshold": 0.75,
+        "n_auto": 31,
+        "coverage": 0.0467,
+        "top1_accuracy_auto": 0.7097,
+        "top1_error_auto": 0.2903,
+        "top3_accuracy_auto": 0.9032,
+        "top3_error_auto": 0.0968
+      },
+      {
+        "threshold": 0.8,
+        "n_auto": 24,
+        "coverage": 0.0361,
+        "top1_accuracy_auto": 0.7917,
+        "top1_error_auto": 0.2083,
+        "top3_accuracy_auto": 0.9583,
+        "top3_error_auto": 0.0417
+      },
+      {
+        "threshold": 0.85,
+        "n_auto": 11,
+        "coverage": 0.0166,
+        "top1_accuracy_auto": 0.7273,
+        "top1_error_auto": 0.2727,
+        "top3_accuracy_auto": 0.9091,
+        "top3_error_auto": 0.0909
+      },
+      {
+        "threshold": 0.9,
+        "n_auto": 0,
+        "coverage": 0.0,
+        "top1_accuracy_auto": null,
+        "top1_error_auto": null,
+        "top3_accuracy_auto": null,
+        "top3_error_auto": null
+      },
+      {
+        "threshold": 0.95,
+        "n_auto": 0,
+        "coverage": 0.0,
+        "top1_accuracy_auto": null,
+        "top1_error_auto": null,
+        "top3_accuracy_auto": null,
+        "top3_error_auto": null
+      }
+    ],
+    "service_rule_core": [
+      {
+        "threshold": 0.3,
+        "n_auto": 319,
+        "coverage": 0.4804,
+        "top1_accuracy_auto": 0.7712,
+        "top1_error_auto": 0.2288,
+        "top3_accuracy_auto": 0.9561,
+        "top3_error_auto": 0.0439
+      },
+      {
+        "threshold": 0.35,
+        "n_auto": 317,
+        "coverage": 0.4774,
+        "top1_accuracy_auto": 0.7729,
+        "top1_error_auto": 0.2271,
+        "top3_accuracy_auto": 0.9558,
+        "top3_error_auto": 0.0442
+      },
+      {
+        "threshold": 0.4,
+        "n_auto": 316,
+        "coverage": 0.4759,
+        "top1_accuracy_auto": 0.7753,
+        "top1_error_auto": 0.2247,
+        "top3_accuracy_auto": 0.9557,
+        "top3_error_auto": 0.0443
+      },
+      {
+        "threshold": 0.45,
+        "n_auto": 311,
+        "coverage": 0.4684,
+        "top1_accuracy_auto": 0.7781,
+        "top1_error_auto": 0.2219,
+        "top3_accuracy_auto": 0.9582,
+        "top3_error_auto": 0.0418
+      },
+      {
+        "threshold": 0.5,
+        "n_auto": 302,
+        "coverage": 0.4548,
+        "top1_accuracy_auto": 0.7881,
+        "top1_error_auto": 0.2119,
+        "top3_accuracy_auto": 0.9603,
+        "top3_error_auto": 0.0397
+      },
+      {
+        "threshold": 0.55,
+        "n_auto": 295,
+        "coverage": 0.4443,
+        "top1_accuracy_auto": 0.8,
+        "top1_error_auto": 0.2,
+        "top3_accuracy_auto": 0.9627,
+        "top3_error_auto": 0.0373
+      },
+      {
+        "threshold": 0.6,
+        "n_auto": 289,
+        "coverage": 0.4352,
+        "top1_accuracy_auto": 0.7993,
+        "top1_error_auto": 0.2007,
+        "top3_accuracy_auto": 0.9654,
+        "top3_error_auto": 0.0346
+      },
+      {
+        "threshold": 0.65,
+        "n_auto": 281,
+        "coverage": 0.4232,
+        "top1_accuracy_auto": 0.8078,
+        "top1_error_auto": 0.1922,
+        "top3_accuracy_auto": 0.9644,
+        "top3_error_auto": 0.0356
+      },
+      {
+        "threshold": 0.7,
+        "n_auto": 263,
+        "coverage": 0.3961,
+        "top1_accuracy_auto": 0.8289,
+        "top1_error_auto": 0.1711,
+        "top3_accuracy_auto": 0.9772,
+        "top3_error_auto": 0.0228
+      },
+      {
+        "threshold": 0.75,
+        "n_auto": 231,
+        "coverage": 0.3479,
+        "top1_accuracy_auto": 0.8528,
+        "top1_error_auto": 0.1472,
+        "top3_accuracy_auto": 0.9784,
+        "top3_error_auto": 0.0216
+      },
+      {
+        "threshold": 0.8,
+        "n_auto": 176,
+        "coverage": 0.2651,
+        "top1_accuracy_auto": 0.858,
+        "top1_error_auto": 0.142,
+        "top3_accuracy_auto": 0.9886,
+        "top3_error_auto": 0.0114
+      },
+      {
+        "threshold": 0.85,
+        "n_auto": 95,
+        "coverage": 0.1431,
+        "top1_accuracy_auto": 0.8632,
+        "top1_error_auto": 0.1368,
+        "top3_accuracy_auto": 0.9789,
+        "top3_error_auto": 0.0211
+      },
+      {
+        "threshold": 0.9,
+        "n_auto": 4,
+        "coverage": 0.006,
+        "top1_accuracy_auto": 1.0,
+        "top1_error_auto": 0.0,
+        "top3_accuracy_auto": 1.0,
+        "top3_error_auto": 0.0
+      },
+      {
+        "threshold": 0.95,
+        "n_auto": 0,
+        "coverage": 0.0,
+        "top1_accuracy_auto": null,
+        "top1_error_auto": null,
+        "top3_accuracy_auto": null,
+        "top3_error_auto": null
+      }
+    ]
+  }
+}

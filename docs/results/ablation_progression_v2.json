@@ -1,0 +1,582 @@
+{
+  "selected_beta": 0.85,
+  "selected_lift_threshold": 2.0,
+  "critical_min_prob": 0.08,
+  "val_v1_progression": [
+    {
+      "stage": "0. v1 Baz (2017–2020, β=0)",
+      "n": 664,
+      "top1_accuracy": 0.7726,
+      "top3_accuracy": 0.9518,
+      "macro_recall": 0.2856,
+      "recall_critical_mean": 0.1357,
+      "top3_recall_critical_mean": 0.7154,
+      "macro_auroc": 0.7886,
+      "log_loss": 0.7667,
+      "ece": 0.041,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.0435,
+        "ENDOCRINOLOGY": 0.6222,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.0,
+        "CARDIOLOGY": 0.0,
+        "PULMONOLOGY": 0.0,
+        "NO_REFERRAL": 0.9697
+      },
+      "top3_recall_by_class": {
+        "HEMATOLOGY": 0.7826,
+        "ENDOCRINOLOGY": 0.9333,
+        "NEPHROLOGY": 0.6364,
+        "GASTROENTEROLOGY": 0.5,
+        "CARDIOLOGY": 0.7273,
+        "PULMONOLOGY": 0.9167,
+        "NO_REFERRAL": 1.0
+      },
+      "auroc_by_class": {
+        "HEMATOLOGY": 0.8047,
+        "ENDOCRINOLOGY": 0.9564,
+        "NEPHROLOGY": 0.8542,
+        "GASTROENTEROLOGY": 0.6272,
+        "CARDIOLOGY": 0.8651,
+        "PULMONOLOGY": 0.6664,
+        "NO_REFERRAL": 0.7465
+      },
+      "lift_threshold": null,
+      "n_critical_cases": 56,
+      "caught_by_top1_only": 6,
+      "caught_by_top1_or_alert": 6,
+      "critical_capture_rate": 0.1071,
+      "critical_missed_as_no_referral": 44,
+      "no_referral_alert_rate": 0.0,
+      "overall_alert_rate": 0.0
+    },
+    {
+      "stage": "1. v1 + Adım 5 (AUROC & Top-3)",
+      "n": 664,
+      "top1_accuracy": 0.7726,
+      "top3_accuracy": 0.9518,
+      "macro_recall": 0.2856,
+      "recall_critical_mean": 0.1357,
+      "top3_recall_critical_mean": 0.7154,
+      "macro_auroc": 0.7886,
+      "log_loss": 0.7667,
+      "ece": 0.041,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.0435,
+        "ENDOCRINOLOGY": 0.6222,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.0,
+        "CARDIOLOGY": 0.0,
+        "PULMONOLOGY": 0.0,
+        "NO_REFERRAL": 0.9697
+      },
+      "top3_recall_by_class": {
+        "HEMATOLOGY": 0.7826,
+        "ENDOCRINOLOGY": 0.9333,
+        "NEPHROLOGY": 0.6364,
+        "GASTROENTEROLOGY": 0.5,
+        "CARDIOLOGY": 0.7273,
+        "PULMONOLOGY": 0.9167,
+        "NO_REFERRAL": 1.0
+      },
+      "auroc_by_class": {
+        "HEMATOLOGY": 0.8047,
+        "ENDOCRINOLOGY": 0.9564,
+        "NEPHROLOGY": 0.8542,
+        "GASTROENTEROLOGY": 0.6272,
+        "CARDIOLOGY": 0.8651,
+        "PULMONOLOGY": 0.6664,
+        "NO_REFERRAL": 0.7465
+      },
+      "lift_threshold": null,
+      "n_critical_cases": 56,
+      "caught_by_top1_only": 6,
+      "caught_by_top1_or_alert": 6,
+      "critical_capture_rate": 0.1071,
+      "critical_missed_as_no_referral": 44,
+      "no_referral_alert_rate": 0.0,
+      "overall_alert_rate": 0.0
+    },
+    {
+      "stage": "2. + Çoklu NHANES v2 (β=0)",
+      "n": 664,
+      "top1_accuracy": 0.7651,
+      "top3_accuracy": 0.9428,
+      "macro_recall": 0.2909,
+      "recall_critical_mean": 0.1515,
+      "top3_recall_critical_mean": 0.6245,
+      "macro_auroc": 0.8022,
+      "log_loss": 0.7809,
+      "ece": 0.0462,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.0,
+        "ENDOCRINOLOGY": 0.6222,
+        "NEPHROLOGY": 0.4545,
+        "GASTROENTEROLOGY": 0.0,
+        "CARDIOLOGY": 0.0,
+        "PULMONOLOGY": 0.0,
+        "NO_REFERRAL": 0.9596
+      },
+      "top3_recall_by_class": {
+        "HEMATOLOGY": 0.7826,
+        "ENDOCRINOLOGY": 0.8444,
+        "NEPHROLOGY": 0.5455,
+        "GASTROENTEROLOGY": 0.5,
+        "CARDIOLOGY": 0.5455,
+        "PULMONOLOGY": 0.9792,
+        "NO_REFERRAL": 1.0
+      },
+      "auroc_by_class": {
+        "HEMATOLOGY": 0.8409,
+        "ENDOCRINOLOGY": 0.9512,
+        "NEPHROLOGY": 0.8675,
+        "GASTROENTEROLOGY": 0.6342,
+        "CARDIOLOGY": 0.8663,
+        "PULMONOLOGY": 0.6809,
+        "NO_REFERRAL": 0.7741
+      },
+      "lift_threshold": null,
+      "n_critical_cases": 56,
+      "caught_by_top1_only": 7,
+      "caught_by_top1_or_alert": 7,
+      "critical_capture_rate": 0.125,
+      "critical_missed_as_no_referral": 43,
+      "no_referral_alert_rate": 0.0,
+      "overall_alert_rate": 0.0
+    },
+    {
+      "stage": "3. + Adım 1 (β=0.85)",
+      "n": 664,
+      "top1_accuracy": 0.6099,
+      "top3_accuracy": 0.9247,
+      "macro_recall": 0.476,
+      "recall_critical_mean": 0.4769,
+      "top3_recall_critical_mean": 0.7312,
+      "macro_auroc": 0.8022,
+      "log_loss": 0.7809,
+      "ece": 0.0462,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.5217,
+        "ENDOCRINOLOGY": 0.6444,
+        "NEPHROLOGY": 0.5455,
+        "GASTROENTEROLOGY": 0.2,
+        "CARDIOLOGY": 0.3636,
+        "PULMONOLOGY": 0.3958,
+        "NO_REFERRAL": 0.6606
+      },
+      "top3_recall_by_class": {
+        "HEMATOLOGY": 0.7391,
+        "ENDOCRINOLOGY": 0.8,
+        "NEPHROLOGY": 0.7273,
+        "GASTROENTEROLOGY": 0.7,
+        "CARDIOLOGY": 0.7273,
+        "PULMONOLOGY": 0.875,
+        "NO_REFERRAL": 0.9717
+      },
+      "auroc_by_class": {
+        "HEMATOLOGY": 0.8409,
+        "ENDOCRINOLOGY": 0.9512,
+        "NEPHROLOGY": 0.8675,
+        "GASTROENTEROLOGY": 0.6342,
+        "CARDIOLOGY": 0.8663,
+        "PULMONOLOGY": 0.6809,
+        "NO_REFERRAL": 0.7741
+      },
+      "lift_threshold": null,
+      "n_critical_cases": 56,
+      "caught_by_top1_only": 31,
+      "caught_by_top1_or_alert": 31,
+      "critical_capture_rate": 0.5536,
+      "critical_missed_as_no_referral": 12,
+      "no_referral_alert_rate": 0.0,
+      "overall_alert_rate": 0.0
+    },
+    {
+      "stage": "4. + Adım 2 (Lift ≥2.0x)",
+      "n": 664,
+      "top1_accuracy": 0.6099,
+      "top3_accuracy": 0.9247,
+      "macro_recall": 0.476,
+      "recall_critical_mean": 0.4769,
+      "top3_recall_critical_mean": 0.7312,
+      "macro_auroc": 0.8022,
+      "log_loss": 0.7809,
+      "ece": 0.0462,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.5217,
+        "ENDOCRINOLOGY": 0.6444,
+        "NEPHROLOGY": 0.5455,
+        "GASTROENTEROLOGY": 0.2,
+        "CARDIOLOGY": 0.3636,
+        "PULMONOLOGY": 0.3958,
+        "NO_REFERRAL": 0.6606
+      },
+      "top3_recall_by_class": {
+        "HEMATOLOGY": 0.7391,
+        "ENDOCRINOLOGY": 0.8,
+        "NEPHROLOGY": 0.7273,
+        "GASTROENTEROLOGY": 0.7,
+        "CARDIOLOGY": 0.7273,
+        "PULMONOLOGY": 0.875,
+        "NO_REFERRAL": 0.9717
+      },
+      "auroc_by_class": {
+        "HEMATOLOGY": 0.8409,
+        "ENDOCRINOLOGY": 0.9512,
+        "NEPHROLOGY": 0.8675,
+        "GASTROENTEROLOGY": 0.6342,
+        "CARDIOLOGY": 0.8663,
+        "PULMONOLOGY": 0.6809,
+        "NO_REFERRAL": 0.7741
+      },
+      "lift_threshold": 2.0,
+      "n_critical_cases": 56,
+      "caught_by_top1_only": 31,
+      "caught_by_top1_or_alert": 31,
+      "critical_capture_rate": 0.5536,
+      "critical_missed_as_no_referral": 12,
+      "no_referral_alert_rate": 0.097,
+      "overall_alert_rate": 0.1416
+    }
+  ],
+  "val_v2_progression": [
+    {
+      "stage": "2. v2 Çoklu NHANES (β=0)",
+      "n": 2061,
+      "top1_accuracy": 0.7855,
+      "top3_accuracy": 0.9389,
+      "macro_recall": 0.2746,
+      "recall_critical_mean": 0.1162,
+      "top3_recall_critical_mean": 0.5455,
+      "macro_auroc": 0.7848,
+      "log_loss": 0.7615,
+      "ece": 0.031,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.0169,
+        "ENDOCRINOLOGY": 0.6,
+        "NEPHROLOGY": 0.2727,
+        "GASTROENTEROLOGY": 0.0,
+        "CARDIOLOGY": 0.0588,
+        "PULMONOLOGY": 0.0,
+        "NO_REFERRAL": 0.9738
+      },
+      "top3_recall_by_class": {
+        "HEMATOLOGY": 0.7288,
+        "ENDOCRINOLOGY": 0.8,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.5357,
+        "CARDIOLOGY": 0.5441,
+        "PULMONOLOGY": 0.9655,
+        "NO_REFERRAL": 1.0
+      },
+      "auroc_by_class": {
+        "HEMATOLOGY": 0.826,
+        "ENDOCRINOLOGY": 0.9245,
+        "NEPHROLOGY": 0.8343,
+        "GASTROENTEROLOGY": 0.6709,
+        "CARDIOLOGY": 0.8239,
+        "PULMONOLOGY": 0.654,
+        "NO_REFERRAL": 0.7597
+      },
+      "lift_threshold": null,
+      "n_critical_cases": 160,
+      "caught_by_top1_only": 18,
+      "caught_by_top1_or_alert": 18,
+      "critical_capture_rate": 0.1125,
+      "critical_missed_as_no_referral": 119,
+      "no_referral_alert_rate": 0.0,
+      "overall_alert_rate": 0.0
+    },
+    {
+      "stage": "3. + Adım 1 (β=0.85)",
+      "n": 2061,
+      "top1_accuracy": 0.6065,
+      "top3_accuracy": 0.9185,
+      "macro_recall": 0.4364,
+      "recall_critical_mean": 0.4182,
+      "top3_recall_critical_mean": 0.6579,
+      "macro_auroc": 0.7848,
+      "log_loss": 0.7615,
+      "ece": 0.031,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.5085,
+        "ENDOCRINOLOGY": 0.6593,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.2321,
+        "CARDIOLOGY": 0.3824,
+        "PULMONOLOGY": 0.2414,
+        "NO_REFERRAL": 0.6677
+      },
+      "top3_recall_by_class": {
+        "HEMATOLOGY": 0.7966,
+        "ENDOCRINOLOGY": 0.7704,
+        "NEPHROLOGY": 0.5152,
+        "GASTROENTEROLOGY": 0.6964,
+        "CARDIOLOGY": 0.6618,
+        "PULMONOLOGY": 0.8621,
+        "NO_REFERRAL": 0.9687
+      },
+      "auroc_by_class": {
+        "HEMATOLOGY": 0.826,
+        "ENDOCRINOLOGY": 0.9245,
+        "NEPHROLOGY": 0.8343,
+        "GASTROENTEROLOGY": 0.6709,
+        "CARDIOLOGY": 0.8239,
+        "PULMONOLOGY": 0.654,
+        "NO_REFERRAL": 0.7597
+      },
+      "lift_threshold": null,
+      "n_critical_cases": 160,
+      "caught_by_top1_only": 84,
+      "caught_by_top1_or_alert": 84,
+      "critical_capture_rate": 0.525,
+      "critical_missed_as_no_referral": 36,
+      "no_referral_alert_rate": 0.0,
+      "overall_alert_rate": 0.0
+    },
+    {
+      "stage": "4. + Adım 2 (Lift ≥2.0x)",
+      "n": 2061,
+      "top1_accuracy": 0.6065,
+      "top3_accuracy": 0.9185,
+      "macro_recall": 0.4364,
+      "recall_critical_mean": 0.4182,
+      "top3_recall_critical_mean": 0.6579,
+      "macro_auroc": 0.7848,
+      "log_loss": 0.7615,
+      "ece": 0.031,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.5085,
+        "ENDOCRINOLOGY": 0.6593,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.2321,
+        "CARDIOLOGY": 0.3824,
+        "PULMONOLOGY": 0.2414,
+        "NO_REFERRAL": 0.6677
+      },
+      "top3_recall_by_class": {
+        "HEMATOLOGY": 0.7966,
+        "ENDOCRINOLOGY": 0.7704,
+        "NEPHROLOGY": 0.5152,
+        "GASTROENTEROLOGY": 0.6964,
+        "CARDIOLOGY": 0.6618,
+        "PULMONOLOGY": 0.8621,
+        "NO_REFERRAL": 0.9687
+      },
+      "auroc_by_class": {
+        "HEMATOLOGY": 0.826,
+        "ENDOCRINOLOGY": 0.9245,
+        "NEPHROLOGY": 0.8343,
+        "GASTROENTEROLOGY": 0.6709,
+        "CARDIOLOGY": 0.8239,
+        "PULMONOLOGY": 0.654,
+        "NO_REFERRAL": 0.7597
+      },
+      "lift_threshold": 2.0,
+      "n_critical_cases": 160,
+      "caught_by_top1_only": 84,
+      "caught_by_top1_or_alert": 86,
+      "critical_capture_rate": 0.5375,
+      "critical_missed_as_no_referral": 36,
+      "no_referral_alert_rate": 0.0888,
+      "overall_alert_rate": 0.1262
+    }
+  ],
+  "beta_sweep_val_v2": [
+    {
+      "beta": 0.0,
+      "top1_accuracy": 0.7855,
+      "top3_accuracy": 0.9389,
+      "macro_recall": 0.2746,
+      "recall_critical_mean": 0.1162,
+      "no_referral_recall": 0.9738,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.0169,
+        "ENDOCRINOLOGY": 0.6,
+        "NEPHROLOGY": 0.2727,
+        "GASTROENTEROLOGY": 0.0,
+        "CARDIOLOGY": 0.0588,
+        "PULMONOLOGY": 0.0,
+        "NO_REFERRAL": 0.9738
+      }
+    },
+    {
+      "beta": 0.25,
+      "top1_accuracy": 0.7812,
+      "top3_accuracy": 0.9418,
+      "macro_recall": 0.3317,
+      "recall_critical_mean": 0.2237,
+      "no_referral_recall": 0.9495,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.1017,
+        "ENDOCRINOLOGY": 0.6444,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.0357,
+        "CARDIOLOGY": 0.2059,
+        "PULMONOLOGY": 0.0207,
+        "NO_REFERRAL": 0.9495
+      }
+    },
+    {
+      "beta": 0.4,
+      "top1_accuracy": 0.769,
+      "top3_accuracy": 0.9398,
+      "macro_recall": 0.365,
+      "recall_critical_mean": 0.2893,
+      "no_referral_recall": 0.922,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.2542,
+        "ENDOCRINOLOGY": 0.6593,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.0714,
+        "CARDIOLOGY": 0.25,
+        "PULMONOLOGY": 0.0345,
+        "NO_REFERRAL": 0.922
+      }
+    },
+    {
+      "beta": 0.5,
+      "top1_accuracy": 0.7525,
+      "top3_accuracy": 0.9408,
+      "macro_recall": 0.3749,
+      "recall_critical_mean": 0.3047,
+      "no_referral_recall": 0.8958,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.2712,
+        "ENDOCRINOLOGY": 0.6519,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.1071,
+        "CARDIOLOGY": 0.2794,
+        "PULMONOLOGY": 0.0552,
+        "NO_REFERRAL": 0.8958
+      }
+    },
+    {
+      "beta": 0.6,
+      "top1_accuracy": 0.7312,
+      "top3_accuracy": 0.9389,
+      "macro_recall": 0.3907,
+      "recall_critical_mean": 0.3379,
+      "no_referral_recall": 0.8607,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.3559,
+        "ENDOCRINOLOGY": 0.6667,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.125,
+        "CARDIOLOGY": 0.2941,
+        "PULMONOLOGY": 0.069,
+        "NO_REFERRAL": 0.8607
+      }
+    },
+    {
+      "beta": 0.7,
+      "top1_accuracy": 0.6977,
+      "top3_accuracy": 0.9379,
+      "macro_recall": 0.4073,
+      "recall_critical_mean": 0.3745,
+      "no_referral_recall": 0.8077,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.4068,
+        "ENDOCRINOLOGY": 0.6667,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.1429,
+        "CARDIOLOGY": 0.3529,
+        "PULMONOLOGY": 0.1103,
+        "NO_REFERRAL": 0.8077
+      }
+    },
+    {
+      "beta": 0.75,
+      "top1_accuracy": 0.6696,
+      "top3_accuracy": 0.936,
+      "macro_recall": 0.4115,
+      "recall_critical_mean": 0.3801,
+      "no_referral_recall": 0.7649,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.4237,
+        "ENDOCRINOLOGY": 0.6667,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.1429,
+        "CARDIOLOGY": 0.3529,
+        "PULMONOLOGY": 0.1655,
+        "NO_REFERRAL": 0.7649
+      }
+    },
+    {
+      "beta": 0.85,
+      "top1_accuracy": 0.6065,
+      "top3_accuracy": 0.9185,
+      "macro_recall": 0.4364,
+      "recall_critical_mean": 0.4182,
+      "no_referral_recall": 0.6677,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.5085,
+        "ENDOCRINOLOGY": 0.6593,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.2321,
+        "CARDIOLOGY": 0.3824,
+        "PULMONOLOGY": 0.2414,
+        "NO_REFERRAL": 0.6677
+      }
+    },
+    {
+      "beta": 1.0,
+      "top1_accuracy": 0.395,
+      "top3_accuracy": 0.8651,
+      "macro_recall": 0.4488,
+      "recall_critical_mean": 0.4773,
+      "no_referral_recall": 0.3668,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.6271,
+        "ENDOCRINOLOGY": 0.6667,
+        "NEPHROLOGY": 0.3636,
+        "GASTROENTEROLOGY": 0.3036,
+        "CARDIOLOGY": 0.4412,
+        "PULMONOLOGY": 0.3724,
+        "NO_REFERRAL": 0.3668
+      }
+    }
+  ],
+  "lift_sweep_val_v2": [
+    {
+      "lift_threshold": 2.0,
+      "n_critical_cases": 160,
+      "caught_by_top1_only": 84,
+      "caught_by_top1_or_alert": 86,
+      "critical_capture_rate": 0.5375,
+      "critical_missed_as_no_referral": 36,
+      "no_referral_alert_rate": 0.0888,
+      "overall_alert_rate": 0.1262
+    },
+    {
+      "lift_threshold": 3.0,
+      "n_critical_cases": 160,
+      "caught_by_top1_only": 84,
+      "caught_by_top1_or_alert": 85,
+      "critical_capture_rate": 0.5312,
+      "critical_missed_as_no_referral": 36,
+      "no_referral_alert_rate": 0.0799,
+      "overall_alert_rate": 0.1126
+    },
+    {
+      "lift_threshold": 4.0,
+      "n_critical_cases": 160,
+      "caught_by_top1_only": 84,
+      "caught_by_top1_or_alert": 84,
+      "critical_capture_rate": 0.525,
+      "critical_missed_as_no_referral": 36,
+      "no_referral_alert_rate": 0.062,
+      "overall_alert_rate": 0.0922
+    },
+    {
+      "lift_threshold": 5.0,
+      "n_critical_cases": 160,
+      "caught_by_top1_only": 84,
+      "caught_by_top1_or_alert": 84,
+      "critical_capture_rate": 0.525,
+      "critical_missed_as_no_referral": 36,
+      "no_referral_alert_rate": 0.0498,
+      "overall_alert_rate": 0.0747
+    }
+  ]
+}

@@ -93,11 +93,23 @@ def derive_conditions(q: pd.DataFrame) -> pd.DataFrame:
     unc["CARDIOLOGY"] = ~out["CARDIOLOGY"] & cv.apply(_uncertain).any(axis=1)
 
     # 7) Göğüs — (astım VE hâlâ astım) VEYA KOAH/amfizem/kronik bronşit
-    asthma_ever, asthma_now, copd = _col(q, "MCQ010"), _col(q, "MCQ035"), _col(q, "MCQ160P")
+    asthma_ever, asthma_now = _col(q, "MCQ010"), _col(q, "MCQ035")
     asthma = (asthma_ever == YES) & (asthma_now == YES)
-    out["PULMONOLOGY"] = asthma | (copd == YES)
     asthma_unc = _uncertain(asthma_ever) | ((asthma_ever == YES) & _uncertain(asthma_now))
-    unc["PULMONOLOGY"] = ~out["PULMONOLOGY"] & (asthma_unc | _uncertain(copd))
+    if "MCQ160P" in q.columns:
+        copd = q["MCQ160P"]
+        copd_yes = copd == YES
+        copd_unc = _uncertain(copd)
+    else:
+        # Eski döngülerde (2013-2014 H, 2015-2016 I) amfizem/kronik bronşit/KOAH ayrı sorulur
+        copd_cols = [c for c in ("MCQ160G", "MCQ160K", "MCQ160O") if c in q.columns]
+        if not copd_cols:
+            raise KeyError("KOAH değişkeni bulunamadı: MCQ160P veya MCQ160G/K/O gerekli")
+        cv_p = q[copd_cols]
+        copd_yes = (cv_p == YES).any(axis=1)
+        copd_unc = ~copd_yes & cv_p.apply(_uncertain).any(axis=1)
+    out["PULMONOLOGY"] = asthma | copd_yes
+    unc["PULMONOLOGY"] = ~out["PULMONOLOGY"] & (asthma_unc | copd_unc)
 
     # Dışlama koşulları (tabloda sınıfı olmayan beyanlar)
     # Kural 4: kanser, inme, artrit. Ek karar: tiroid (v1'de sınıf değil) de dışlanır.

@@ -43,14 +43,14 @@ aky-kds/
 | --- | --- | --- | --- |
 | 1 | 5 | Proje tanımı, veri erişimi, etiket stratejisi, mimari, ER | ✅ Tamamlandı |
 | 2 | 7 | Veri hazırlama, baseline (lojistik regresyon) | ✅ Tamamlandı |
-| 3 | 9 | XGBoost, kalibrasyon, SHAP, FastAPI servisi | 🟡 Sıradaki |
-| 4 | 11 | Backend, veritabanı, hekim paneli | ⬜ |
+| 3 | 9 | XGBoost, kalibrasyon, SHAP, FastAPI servisi | ✅ Tamamlandı |
+| 4 | 11 | Backend, veritabanı, hekim paneli | 🟡 Sıradaki |
 | 5 | 13 | Tahlil yükleme modülü, entegrasyon, test | ⬜ |
 | 6 | 14 | Final değerlendirme ve gösterim | ⬜ |
 
 ## Veri
 
-Ana veri seti: **NHANES 2017–Mart 2020** (açık erişim). MIMIC-IV erişimi sağlanırsa değerlendirilir; MIMIC-IV verisi ve türevleri **hiçbir koşulda** bu repoya veya harici yapay zeka servislerine yüklenmez (PhysioNet DUA). Ayrıntılar: [model/data/README.md](model/data/README.md).
+Ana veri seti: **NHANES 2013–2023 (4 çakışmayan döngü: `2013–2014`, `2015–2016`, `2017–Mart 2020`, `2021–2023`)** (açık erişim). MIMIC-IV erişimi sağlanırsa değerlendirilir; MIMIC-IV verisi ve türevleri **hiçbir koşulda** bu repoya veya harici yapay zeka servislerine yüklenmez (PhysioNet DUA). Ayrıntılar: [model/data/README.md](model/data/README.md).
 
 ## Geliştirme (hızlı başlangıç)
 
@@ -63,6 +63,16 @@ cd model
 python -m venv .venv
 .venv\Scripts\activate        # Windows
 pip install -r requirements.txt
+
+# Modeli yeniden üretme (`v2`) ve FastAPI servisini başlatma
+python -m src.download
+python -m src.build_dataset --version v2
+python -m src.split --version v2
+python -m src.train_xgb --version v2
+python -m src.calibrate --version v2
+python -m src.decision_rules --version v2
+python -m src.threshold --version v2
+uvicorn service.main:app --port 8000
 ```
 
 Backend ve frontend kurulumu ilgili aşamalarda eklenecek (bkz. klasör README'leri).

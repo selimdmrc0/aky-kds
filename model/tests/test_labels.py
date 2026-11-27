@@ -59,3 +59,28 @@ def test_multi_label_and_exclusions():
     assert cond.loc[2, "prediabetes"]
     assert cond.loc[3, "other_condition"] and cond.loc[4, "other_condition"]
 
+
+def test_legacy_copd_harmonization():
+    # MCQ160P olmadan MCQ160G/K/O sütunları ile (2013-2016 uyumu)
+    def legacy(**overrides):
+        row = person(**overrides)
+        row.pop("MCQ160P", None)
+        row.update({"MCQ160G": N, "MCQ160K": N, "MCQ160O": N})
+        row.update(overrides)
+        return row
+
+    cond, label = run(
+        legacy(),
+        legacy(MCQ160G=Y),
+        legacy(MCQ160K=Y),
+        legacy(MCQ160O=Y),
+        legacy(MCQ160G=Y, MCQ160K=9.0),
+        legacy(MCQ160K=9.0),
+    )
+    assert label.loc[1] == "NO_REFERRAL" and not cond.loc[1, "any_uncertain"]
+    assert label.loc[2] == "PULMONOLOGY"
+    assert label.loc[3] == "PULMONOLOGY"
+    assert label.loc[4] == "PULMONOLOGY"
+    assert label.loc[5] == "PULMONOLOGY" and not cond.loc[5, "any_uncertain"]
+    assert cond.loc[6, "any_uncertain"]
+

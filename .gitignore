@@ -25,6 +25,12 @@ model/data/processed/*
 # ── Model çıktıları ──
 model/artifacts/*
 !model/artifacts/.gitkeep
+!model/artifacts/xgb_v1/
+model/artifacts/xgb_v1/*
+!model/artifacts/xgb_v1/metadata.json
+!model/artifacts/xgb_v2/
+model/artifacts/xgb_v2/*
+!model/artifacts/xgb_v2/metadata.json
 *.joblib
 *.pkl
 

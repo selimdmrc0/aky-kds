@@ -1,0 +1,334 @@
+{
+  "version": "v2",
+  "cycles_requested": [
+    "2013-2014",
+    "2015-2016",
+    "2017-2020",
+    "2021-2023"
+  ],
+  "cycles_used": [
+    "2013-2014",
+    "2015-2016",
+    "2017-2020",
+    "2021-2023"
+  ],
+  "cycles_skipped": {},
+  "multi_label_policy": "priority",
+  "priority_order": [
+    "NEPHROLOGY",
+    "HEMATOLOGY",
+    "CARDIOLOGY",
+    "GASTROENTEROLOGY",
+    "ENDOCRINOLOGY",
+    "PULMONOLOGY"
+  ],
+  "min_class_count_threshold": 150,
+  "classes_under_threshold_if_single_only": [
+    "NEPHROLOGY"
+  ],
+  "class_counts_single_only": {
+    "HEMATOLOGY": 245,
+    "ENDOCRINOLOGY": 820,
+    "NEPHROLOGY": 85,
+    "GASTROENTEROLOGY": 260,
+    "CARDIOLOGY": 232,
+    "PULMONOLOGY": 970,
+    "NO_REFERRAL": 10435
+  },
+  "flow": [
+    {
+      "step": "NHANES tüm katılımcılar (2013-2014, 2015-2016, 2017-2020, 2021-2023)",
+      "excluded": 0,
+      "remaining": 47639
+    },
+    {
+      "step": "Yaş < 20",
+      "excluded": 19110,
+      "remaining": 28529
+    },
+    {
+      "step": "Gebe",
+      "excluded": 263,
+      "remaining": 28266
+    },
+    {
+      "step": "Tahlil verisi yok (Hb ve kreatinin ikisi de eksik)",
+      "excluded": 3973,
+      "remaining": 24293
+    },
+    {
+      "step": "Etiket sorularında belirsiz cevap (7/9/eksik)",
+      "excluded": 460,
+      "remaining": 23833
+    },
+    {
+      "step": "Tabloda sınıfı olmayan beyan (kanser, inme, artrit, tiroid)",
+      "excluded": 9788,
+      "remaining": 14045
+    },
+    {
+      "step": "Prediyabet (DIQ010 = 3)",
+      "excluded": 302,
+      "remaining": 13743
+    },
+    {
+      "step": "Çoklu tanılılar (n=696) Kural 3 öncelik sırasıyla tutuldu (NEPHROLOGY > HEMATOLOGY > CARDIOLOGY > GASTROENTEROLOGY > ENDOCRINOLOGY > PULMONOLOGY)",
+      "excluded": 0,
+      "remaining": 13743
+    }
+  ],
+  "class_counts": {
+    "HEMATOLOGY": 390,
+    "ENDOCRINOLOGY": 905,
+    "NEPHROLOGY": 219,
+    "GASTROENTEROLOGY": 371,
+    "CARDIOLOGY": 453,
+    "PULMONOLOGY": 970,
+    "NO_REFERRAL": 10435
+  },
+  "class_pct": {
+    "HEMATOLOGY": 2.84,
+    "ENDOCRINOLOGY": 6.59,
+    "NEPHROLOGY": 1.59,
+    "GASTROENTEROLOGY": 2.7,
+    "CARDIOLOGY": 3.3,
+    "PULMONOLOGY": 7.06,
+    "NO_REFERRAL": 75.93
+  },
+  "counts_by_cycle": {
+    "2013-2014": {
+      "HEMATOLOGY": 84,
+      "ENDOCRINOLOGY": 189,
+      "NEPHROLOGY": 46,
+      "GASTROENTEROLOGY": 75,
+      "CARDIOLOGY": 101,
+      "PULMONOLOGY": 233,
+      "NO_REFERRAL": 2513
+    },
+    "2015-2016": {
+      "HEMATOLOGY": 74,
+      "ENDOCRINOLOGY": 234,
+      "NEPHROLOGY": 51,
+      "GASTROENTEROLOGY": 89,
+      "CARDIOLOGY": 96,
+      "PULMONOLOGY": 179,
+      "NO_REFERRAL": 2429
+    },
+    "2017-2020": {
+      "HEMATOLOGY": 151,
+      "ENDOCRINOLOGY": 304,
+      "NEPHROLOGY": 74,
+      "GASTROENTEROLOGY": 133,
+      "CARDIOLOGY": 146,
+      "PULMONOLOGY": 320,
+      "NO_REFERRAL": 3301
+    },
+    "2021-2023": {
+      "HEMATOLOGY": 81,
+      "ENDOCRINOLOGY": 178,
+      "NEPHROLOGY": 48,
+      "GASTROENTEROLOGY": 74,
+      "CARDIOLOGY": 110,
+      "PULMONOLOGY": 238,
+      "NO_REFERRAL": 2192
+    }
+  },
+  "cycle_lab_medians": {
+    "2013-2014": {
+      "hgb": 14.2,
+      "crea": 0.85,
+      "hba1c": 5.4,
+      "alt": 21.0,
+      "tchol": 185.0,
+      "egfr": 102.445
+    },
+    "2015-2016": {
+      "hgb": 14.1,
+      "crea": 0.82,
+      "hba1c": 5.5,
+      "alt": 21.0,
+      "tchol": 187.0,
+      "egfr": 104.871
+    },
+    "2017-2020": {
+      "hgb": 14.2,
+      "crea": 0.83,
+      "hba1c": 5.5,
+      "alt": 18.0,
+      "tchol": 182.0,
+      "egfr": 102.861
+    },
+    "2021-2023": {
+      "hgb": 14.1,
+      "crea": 0.84,
+      "hba1c": 5.4,
+      "alt": 18.0,
+      "tchol": 186.0,
+      "egfr": 100.6
+    }
+  },
+  "multi_label_n": 696,
+  "multi_label_by_class": {
+    "HEMATOLOGY": 176,
+    "ENDOCRINOLOGY": 444,
+    "NEPHROLOGY": 134,
+    "GASTROENTEROLOGY": 186,
+    "CARDIOLOGY": 281,
+    "PULMONOLOGY": 346
+  },
+  "n_features_lab": 47,
+  "features_kept": [
+    "wbc",
+    "lym_pct",
+    "mono_pct",
+    "neu_pct",
+    "eos_pct",
+    "baso_pct",
+    "lym_abs",
+    "mono_abs",
+    "neu_abs",
+    "eos_abs",
+    "baso_abs",
+    "rbc",
+    "hgb",
+    "hct",
+    "mcv",
+    "mch",
+    "mchc",
+    "rdw",
+    "plt",
+    "mpv",
+    "alt",
+    "ast",
+    "alp",
+    "ggt",
+    "ldh",
+    "ck",
+    "tbil",
+    "alb",
+    "glob",
+    "tp",
+    "bun",
+    "crea",
+    "ua",
+    "glu",
+    "tg",
+    "na",
+    "k",
+    "cl",
+    "hco3",
+    "ca",
+    "phos",
+    "iron",
+    "osm",
+    "hba1c",
+    "tchol",
+    "hdl",
+    "egfr"
+  ],
+  "features_dropped_missing": {},
+  "missing_rate": {
+    "wbc": 0.0022,
+    "lym_pct": 0.0035,
+    "mono_pct": 0.0035,
+    "neu_pct": 0.0035,
+    "eos_pct": 0.0035,
+    "baso_pct": 0.0035,
+    "lym_abs": 0.0035,
+    "mono_abs": 0.0035,
+    "neu_abs": 0.0035,
+    "eos_abs": 0.0035,
+    "baso_abs": 0.0035,
+    "rbc": 0.0022,
+    "hgb": 0.0022,
+    "hct": 0.0022,
+    "mcv": 0.0022,
+    "mch": 0.0022,
+    "mchc": 0.0016,
+    "rdw": 0.0022,
+    "plt": 0.0022,
+    "mpv": 0.0022,
+    "alt": 0.0269,
+    "ast": 0.0285,
+    "alp": 0.0265,
+    "ggt": 0.0265,
+    "ldh": 0.0808,
+    "ck": 0.0277,
+    "tbil": 0.0266,
+    "alb": 0.0252,
+    "glob": 0.0259,
+    "tp": 0.0259,
+    "bun": 0.0263,
+    "crea": 0.0265,
+    "ua": 0.0263,
+    "glu": 0.0255,
+    "tg": 0.0256,
+    "na": 0.0251,
+    "k": 0.0284,
+    "cl": 0.0262,
+    "hco3": 0.0263,
+    "ca": 0.0264,
+    "phos": 0.0268,
+    "iron": 0.0263,
+    "osm": 0.0265,
+    "hba1c": 0.0032,
+    "tchol": 0.0221,
+    "hdl": 0.0221,
+    "egfr": 0.0265
+  },
+  "rule_check_by_class": {
+    "CARDIOLOGY": {
+      "all_normal_strict": 0.0088,
+      "all_normal_core": 0.2517,
+      "core_complete": 0.9625
+    },
+    "ENDOCRINOLOGY": {
+      "all_normal_strict": 0.0,
+      "all_normal_core": 0.1503,
+      "core_complete": 0.9514
+    },
+    "GASTROENTEROLOGY": {
+      "all_normal_strict": 0.0135,
+      "all_normal_core": 0.3288,
+      "core_complete": 0.9596
+    },
+    "HEMATOLOGY": {
+      "all_normal_strict": 0.0103,
+      "all_normal_core": 0.2256,
+      "core_complete": 0.9513
+    },
+    "NEPHROLOGY": {
+      "all_normal_strict": 0.0137,
+      "all_normal_core": 0.1872,
+      "core_complete": 0.9726
+    },
+    "NO_REFERRAL": {
+      "all_normal_strict": 0.0245,
+      "all_normal_core": 0.4556,
+      "core_complete": 0.9677
+    },
+    "PULMONOLOGY": {
+      "all_normal_strict": 0.0165,
+      "all_normal_core": 0.466,
+      "core_complete": 0.9649
+    }
+  },
+  "age_mean_by_class": {
+    "CARDIOLOGY": 62.6,
+    "ENDOCRINOLOGY": 56.2,
+    "GASTROENTEROLOGY": 49.4,
+    "HEMATOLOGY": 41.1,
+    "NEPHROLOGY": 51.6,
+    "NO_REFERRAL": 41.9,
+    "PULMONOLOGY": 40.6
+  },
+  "female_pct_by_class": {
+    "CARDIOLOGY": 28.3,
+    "ENDOCRINOLOGY": 39.6,
+    "GASTROENTEROLOGY": 38.8,
+    "HEMATOLOGY": 85.4,
+    "NEPHROLOGY": 46.6,
+    "NO_REFERRAL": 46.7,
+    "PULMONOLOGY": 54.2
+  }
+}

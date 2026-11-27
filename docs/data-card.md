@@ -1,100 +1,56 @@
-# Veri Seti Kartı (Data Card) — `dataset_v1`
+# Veri Seti Kartı (Data Card) — `dataset_v1` ve Çoklu Döngü `dataset_v2`
 
-> **Aşama 2 / Hafta 7 teslimi.**
-> Bu belge, AKY-KDS model eğitiminde kullanılan `dataset_v1.parquet` ve dondurulmuş bölmesi `split_v1.csv` dosyalarının kaynağını, dışlama akışını, etiketleme kurallarını, özelliklerini ve sınırlılıklarını açıklar.
+> **Aşama 2 / Hafta 7 (`v1`) ve Aşama 3 / Hafta 9 Çoklu Döngü Genişlemesi (`v2`).**
 
-## 1. Veri Kaynağı ve Kapsam
+## 1. Veri Kaynağı ve Döngü Uyumlulaştırması
 
-- **Kaynak:** CDC — National Health and Nutrition Examination Survey (**NHANES 2017–Mart 2020 Pre-Pandemic** birleşik dosyaları).
-- **Erişim:** Kamuya açık, kimliksizleştirilmiş.
-- **Popülasyon:** ABD genel sivil, kurumsal olmayan nüfus örneklemi; yalnızca **yetişkinler (yaş ≥ 20)** ve gebe olmayan katılımcılar.
-- **Birleştirilen ham dosyalar (`SEQN` anahtarı ile):**
-  - Demografi: `P_DEMO`
-  - Anket / Beyan edilen tanılar: `P_MCQ`, `P_DIQ`, `P_KIQ_U`
-  - Laboratuvar panelleri: `P_CBC`, `P_BIOPRO`, `P_GHB`, `P_TCHOL`, `P_HDL`, `P_TRIGLY`
+- **Kaynak:** CDC — National Health and Nutrition Examination Survey (**NHANES**).
+- **`dataset_v1` (tek döngü):** `2017–Mart 2020 Pre-Pandemic (P_*)` (`N = 4.429`).
+- **`dataset_v2` (4 çakışmayan döngü):**
+  - `2013–2014 (*_H)`: 10.175 ham katılımcı → 3.241 uygun yetişkin
+  - `2015–2016 (*_I)`: 9.971 ham katılımcı → 3.152 uygun yetişkin
+  - `2017–Mart 2020 (P_*)`: 15.560 ham katılımcı → 4.429 uygun yetişkin
+  - `2021–2023 (*_L)`: 11.933 ham katılımcı → 2.921 uygun yetişkin
+  - **Çakışma önlemi:** `P_*` dosyaları `2017–2018 (*_J)` katılımcılarını içerdiğinden `*_J` hariç tutulmuştur (`assert index.is_unique` doğrulandı).
+  - **Değişken uyumu:** `2013–2014` ve `2015–2016` döngülerinde `MCQ160P` yerine yer alan `MCQ160G` (amfizem), `MCQ160K` (kronik bronşit) ve `MCQ160O` (KOAH) CDC uyumlu `OR` kuralıyla birleştirilmiştir. `2021–2023 (*_L)` dahil tüm 4 döngüde 46 laboratuvar değişkeninin tamamı ve tüm zorunlu etiket sütunları eksiksiz bulunmuştur.
+- **Döngü kayması kontrolü (medyan değerler):** `hgb` (14,1–14,2 g/dL), `crea` (0,82–0,85 mg/dL), `hba1c` (5,4–5,5 %), `tchol` (182–187 mg/dL), `alt` (18–21 U/L) medyanları döngüler arası tutarlıdır.
 
-## 2. Dışlama Akışı (CONSORT Özeti)
+## 2. Dışlama Akışı (`dataset_v2`, CONSORT Özeti)
 
-Kaynak özet dosyası: [`docs/results/dataset_v1_summary.json`](results/dataset_v1_summary.json)
+Kaynak özet dosyası: [`docs/results/dataset_v2_summary.json`](results/dataset_v2_summary.json) (ayrıca `v1`: [`dataset_v1_summary.json`](results/dataset_v1_summary.json))
 
 | Adım | Kriter | Çıkarılan | Kalan |
 | --- | --- | ---: | ---: |
-| 0 | NHANES 2017–Mart 2020 tüm katılımcılar (`P_DEMO`) | 0 | 15.560 |
-| 1 | Yaş < 20 | 6.328 | 9.232 |
-| 2 | Gebe (`RIDEXPRG = 1`) | 87 | 9.145 |
-| 3 | Tahlil verisi yok (`hgb` ve `crea` ikisi de eksik) | 1.091 | 8.054 |
-| 4 | Etiket sorularında belirsiz cevap (`7 = Refused`, `9 = Don't know`, eksik) | 178 | 7.876 |
-| 5 | Tabloda sınıfı olmayan beyan (`MCQ220` kanser, `MCQ160F` inme, `MCQ160A` artrit, `MCQ160M` tiroid) | 3.344 | 4.532 |
-| 6 | Prediyabet / sınırda diyabet (`DIQ010 = 3`) | 103 | 4.429 |
-| 7 | Çoklu tanılılar (`n = 250`) — **Genel Kural 3 öncelik sırasıyla tutuldu** | 0 | **4.429** |
+| 0 | NHANES tüm katılımcılar (4 döngü: H + I + P + L) | 0 | 47.639 |
+| 1 | Yaş < 20 | 19.110 | 28.529 |
+| 2 | Gebe (`RIDEXPRG = 1`) | 263 | 28.266 |
+| 3 | Tahlil verisi yok (`hgb` ve `crea` ikisi de eksik) | 3.973 | 24.293 |
+| 4 | Etiket sorularında belirsiz cevap (`7`, `9`, eksik) | 460 | 23.833 |
+| 5 | Tabloda sınıfı olmayan beyan (`MCQ220` kanser, `MCQ160F` inme, `MCQ160A` artrit, `MCQ160M` tiroid) | 9.788 | 14.045 |
+| 6 | Prediyabet / sınırda diyabet (`DIQ010 = 3`) | 302 | 13.743 |
+| 7 | Çoklu tanılılar (`n = 696`) — **Genel Kural 3 öncelik sırasıyla tutuldu** | 0 | **13.743** |
 
-### Genel Kural 3 Kararı (Çoklu Tanılı Katılımcılar)
+## 3. Sınıf Dağılımı (`v1` vs `v2`)
 
-[Eşleme tablosu](etiket-esleme.md) Genel Kural 3 uyarınca önce çoklu tanılıların (`n = 250`) çıkarıldığı tek-tanı (`n_pos <= 1`) dağılımı incelenmiştir. Tek-tanı politikasında 6 hastalık sınıfından 4'ü (`NEPHROLOGY = 34`, `CARDIOLOGY = 77`, `HEMATOLOGY = 87`, `GASTROENTEROLOGY = 91`) 150 kişi eşiğinin altında kalmıştır. Özellikle Nefroloji sınıfında doğrulama ve test kümelerine yalnızca 5'er kişi düşmesi kalibrasyon ve eşik analizini istatistiksel olarak güvenilmez kıldığından, Kural 3'teki yedek plan devreye alınmış ve klinik kritiklik/spesifiklik öncelik sırası uygulanmıştır:
+| Sınıf kodu | Uzmanlık adı | `v1` (`2017–2020`) | `v2` Tek-tanı | `v2` Öncelik kuralı | `v2` Pay (%) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `HEMATOLOGY` | Hematoloji | 151 | 245 | **390** | 2,84 |
+| `ENDOCRINOLOGY` | Endokrinoloji | 304 | 820 | **905** | 6,59 |
+| `NEPHROLOGY` | Nefroloji | 74 | 85 | **219** | 1,59 |
+| `GASTROENTEROLOGY` | Gastroenteroloji / Hepatoloji | 133 | 260 | **371** | 2,70 |
+| `CARDIOLOGY` | Kardiyoloji | 146 | 232 | **453** | 3,30 |
+| `PULMONOLOGY` | Göğüs Hastalıkları | 320 | 970 | **970** | 7,06 |
+| `NO_REFERRAL` | Sevk gerekmiyor | 3.301 | 10.435 | **10.435** | 75,93 |
+| **Toplam** | | **4.429** | **13.047** | **13.743** | **100,00** |
 
-`NEPHROLOGY > HEMATOLOGY > CARDIOLOGY > GASTROENTEROLOGY > ENDOCRINOLOGY > PULMONOLOGY`
+## 4. Hasta Bazlı ve `v1`-Kilitli Bölme (`split_v2.csv`)
 
-## 3. Sınıf Dağılımı ve Demografi
+- Adil elma-elma karşılaştırması için `split_v1.csv` içindeki tüm 4.429 `SEQN` `split_v2.csv`'de **aynı bölmede (`train`/`val`/`test`) kilitli** tutulmuştur; yeni döngülerden gelen katılımcılar stratified `%70 / %15 / %15` (`random_state = 42`) bölünerek eklenmiştir.
+- `v2` bölme toplamları: **`9.619 train / 2.061 val / 2.063 test`** (`NEPHROLOGY`: `153 train / 33 val / 33 test`; `CARDIOLOGY`: `317 train / 68 val / 68 test`; `HEMATOLOGY`: `273 train / 59 val / 58 test`).
 
-| Sınıf kodu | Uzmanlık adı | Tek-tanı (`n_pos=1`) | `dataset_v1` (Öncelik kuralı) | Pay (%) | Yaş ort. | Kadın (%) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `HEMATOLOGY` | Hematoloji | 87 | **151** | 3,41 | 41,9 | 86,8 |
-| `ENDOCRINOLOGY` | Endokrinoloji | 269 | **304** | 6,86 | 56,2 | 39,1 |
-| `NEPHROLOGY` | Nefroloji | 34 | **74** | 1,67 | 52,7 | 41,9 |
-| `GASTROENTEROLOGY` | Gastroenteroloji / Hepatoloji | 91 | **133** | 3,00 | 50,2 | 36,8 |
-| `CARDIOLOGY` | Kardiyoloji | 77 | **146** | 3,30 | 62,1 | 26,7 |
-| `PULMONOLOGY` | Göğüs Hastalıkları | 320 | **320** | 7,23 | 39,5 | 53,1 |
-| `NO_REFERRAL` | Sevk gerekmiyor | 3.301 | **3.301** | 74,53 | 41,6 | 46,1 |
-| **Toplam** | | **4.179** | **4.429** | **100,00** | | |
+## 5. Özellikler, Birimler ve Sınırlılıklar
 
-## 4. Hasta Bazlı Bölme (`split_v1.csv`)
-
-- NHANES'te her `SEQN` tekil bir katılımcıya karşılık geldiğinden satır bazlı bölme **doğrudan hasta bazlı bölmedir**; aynı kişi birden fazla kümede yer almaz.
-- Oran: **%70 eğitim (`n = 3.100`) / %15 doğrulama (`n = 664`) / %15 test (`n = 665`)**, sınıf oranları korunarak (`stratified`, `random_state = 42`).
-- Test kümesi dondurulmuştur; hiperparametre seçimi, keşifsel analiz ve eşik belirleme yalnızca eğitim/doğrulama kümelerinde yapılır.
-
-| Sınıf | Eğitim (`train`) | Doğrulama (`val`) | Test (`test`) | Toplam |
-| --- | ---: | ---: | ---: | ---: |
-| `CARDIOLOGY` | 102 | 22 | 22 | 146 |
-| `ENDOCRINOLOGY` | 213 | 45 | 46 | 304 |
-| `GASTROENTEROLOGY` | 93 | 20 | 20 | 133 |
-| `HEMATOLOGY` | 106 | 23 | 22 | 151 |
-| `NEPHROLOGY` | 52 | 11 | 11 | 74 |
-| `PULMONOLOGY` | 224 | 48 | 48 | 320 |
-| `NO_REFERRAL` | 2.310 | 495 | 496 | 3.301 |
-| **Toplam** | **3.100** | **664** | **665** | **4.429** |
-
-## 5. Özellikler ve Birim Standardizasyonu
-
-Kaynak tanım dosyası: [`model/src/features.py`](../model/src/features.py)
-
-- **Birimler:** Türkiye'deki hastane laboratuvarlarıyla uyumlu olması için tüm tahlillerde **konvansiyonel birimler** (`g/dL`, `mg/dL`, `U/L`, `mmol/L`, `fL`, `pg`, `%`) seçilmiş; SI dönüşüm sütunları (`LBD...SI`) dışarıda bırakılmıştır.
-- **Tahlil sayısı:** Ham listedeki 47 laboratuvar tahlili + 1 türetilmiş tahlil (`egfr`, CKD-EPI 2021 ırksız formül) = 48 aday tahlil.
-- **Eksiklik kuralı (`> %50`):** Yalnızca sabah açlık alt örnekleminde ölçülen `ldl` (`LBDLDL`, `P_TRIGLY`) **%52,43** eksiklik oranına sahip olduğu için elenmiştir. Geriye kalan **47 tahlilde** eksiklik oranı **%0,0 ile %5,37** (en yüksek `ldh`: %5,37; biyokimya paneli genelinde ~%2,84; tam kan sayımında ~%0,05) arasındadır.
-- **Modele giren toplam özellik sayısı (54):**
-  - Demografik (2): `age`, `sex_female`
-  - Laboratuvar ve türetilmiş (47): `wbc`, `lym_pct`, `mono_pct`, `neu_pct`, `eos_pct`, `baso_pct`, `lym_abs`, `mono_abs`, `neu_abs`, `eos_abs`, `baso_abs`, `rbc`, `hgb`, `hct`, `mcv`, `mch`, `mchc`, `rdw`, `plt`, `mpv`, `alt`, `ast`, `alp`, `ggt`, `ldh`, `ck`, `tbil`, `alb`, `glob`, `tp`, `bun`, `crea`, `ua`, `glu`, `tg`, `na`, `k`, `cl`, `hco3`, `ca`, `phos`, `iron`, `osm`, `hba1c`, `tchol`, `hdl`, `egfr`
-  - Panel ölçüm ve özet bayrakları (5): `cbc_measured`, `biopro_measured`, `ghb_measured`, `lipid_measured`, `n_abnormal`
-
-## 6. Referans Aralığı Kontrolü Analizi
-
-Kaynak: [`model/src/reference.py`](../model/src/reference.py) ve [`model/src/reference_ranges.csv`](../model/src/reference_ranges.csv)
-
-- **Çekirdek panel (`REQUIRED_CORE`, 15 tahlil):** `hgb`, `hct`, `wbc`, `plt`, `mcv`, `crea`, `bun`, `glu`, `alt`, `ast`, `na`, `k`, `ca`, `alb`, `tbil`.
-- Katılımcıların **~%96,8'inde** çekirdek panel eksiksizdir (`core_complete`).
-- Çekirdek paneldeki tüm tahlillerin referans aralığında olma oranı (`all_normal_core`):
-  - `NO_REFERRAL`: **%46,9**
-  - `ENDOCRINOLOGY`: **%15,5**
-  - `NEPHROLOGY`: **%18,9**
-  - `HEMATOLOGY`: **%24,5**
-  - `GASTROENTEROLOGY`: **%33,8**
-  - `CARDIOLOGY`: **%34,3**
-  - `PULMONOLOGY`: **%46,3**
-- **Sonuç:** Kural tabanlı kontrol tek başına hastalık sınıflarının büyük çoğunluğunu (%65–%85) yakalamakta, ancak Göğüs Hastalıkları ve Kardiyoloji gibi kan tahliline dolaylı yansıyan sınıflarda normal çekirdek tahlil oranı yüksek kalmaktadır. Bu bulgu, rapordaki **"normal sonuç kararı = kural tabanlı kontrol VE model güveni"** tasarımını doğrudan doğrulamaktadır.
-
-## 7. Veri Sızıntısı Önlemleri ve Sınırlılıklar
-
-1. **Kesitsel yapı:** NHANES'te tüm tahliller tek bir mobil muayene (MEC) ziyaretinde alındığından zaman penceresi sızıntısı ("tanı sonrası izlem tahlili") yoktur.
-2. **İlaç/tedavi değişkenlerinin dışlanması:** Anket dosyalarındaki ilaç kullanım değişkenleri (ör. insülin/oral antidiyabetik `DIQ050`, `DIQ070`) özellik olarak **kullanılmamıştır**.
-3. **Hematoloji etiketi (`MCQ053`):** Soru doğrudan "son 3 ayda anemi tedavisi" beyanıdır; tedavi gören bazı katılımcılarda hemoglobin normale dönmüş olabileceği gibi, aktif anemisi olanlarda kan sayımı etiketi doğrudan yansıtır (%40,3 düşük Hb).
-4. **Beyan gürültüsü ve genel nüfus:** Etiketler ICD hekim tanısı değil katılımcı beyanıdır; veri poliklinik başvurusu değil genel nüfus taramasıdır. NHANES örneklem ağırlıkları (`WTMECPRP`) sınıflandırma modelinde kullanılmamıştır.
+- Ortak tanım: [`model/src/features.py`](../model/src/features.py) ve [`model/src/featurize.py`](../model/src/featurize.py).
+- **54 model özelliği:** 2 demografik (`age`, `sex_female`), 46 ham + 1 türetilmiş (`egfr` CKD-EPI 2021) = 47 konvansiyonel birimli tahlil, 4 panel bayrağı (`*_measured`) ve `n_abnormal`.
+- Açlık alt örneği tahlili `ldl` (`%52,43` eksik) `v1`'de elendiği ve ablasyonda fayda sağlamadığı için `v2` dışında tutulmuştur.
+- **Sınırlılıklar:** Etiketler hekim ICD tanısı değil kişi beyanıdır; veri genel nüfus taramasıdır; NHANES örneklem ağırlıkları sınıflandırma eğitiminde kullanılmamıştır.

@@ -2,24 +2,28 @@
 
 > `raw/` ve `processed/` klasörlerinin içeriği **git'e girmez** (bkz. `.gitignore`).
 
-## Ana veri seti: NHANES 2017–Mart 2020 (pre-pandemic)
+## Ana veri seti: Çoklu NHANES (`2013–2023`, 4 çakışmayan döngü)
 
-Kaynak: https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?Cycle=2017-2020
+Kaynak: https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx
 
-`raw/` klasörüne indirilecek `.XPT` dosyaları:
+- `v1`: `2017–Mart 2020 (P_*)` (`N = 4.429`)
+- `v2`: `2013–2014 (*_H)` + `2015–2016 (*_I)` + `2017–Mart 2020 (P_*)` + `2021–2023 (*_L)` (`N = 13.743`)
+- `2017–2018 (*_J)` **hariç tutulur** (`P_*` dosyaları 2017–2018'i zaten içerdiği için çakışmayı önlemek amacıyla).
 
-| Dosya | İçerik | Kullanım |
+`raw/` klasörüne `python -m src.download` ile indirilen dosyalar (her döngü için 9 dosya):
+
+| Temel Ad | İçerik | Kullanım |
 | --- | --- | --- |
-| P_DEMO | Demografi (yaş, cinsiyet) | özellik + ≥20 yaş filtresi |
-| P_MCQ | Tıbbi durumlar | etiket (anemi, karaciğer, kalp, tiroid, astım/KOAH, dışlama) |
-| P_DIQ | Diyabet | etiket |
-| P_KIQ_U | Böbrek | etiket |
-| P_CBC | Tam kan sayımı | özellik |
-| P_BIOPRO | Biyokimya profili | özellik |
-| P_GHB | HbA1c | özellik |
-| P_TCHOL, P_HDL, P_TRIGLY | Lipid paneli | özellik |
+| `DEMO` | Demografi (yaş, cinsiyet, gebelik) | özellik + ≥20 yaş filtresi |
+| `MCQ` | Tıbbi durumlar | etiket (anemi, karaciğer, kalp, tiroid, astım/KOAH, dışlama) |
+| `DIQ` | Diyabet | etiket |
+| `KIQ_U` | Böbrek | etiket |
+| `CBC` | Tam kan sayımı | özellik |
+| `BIOPRO` | Biyokimya profili | özellik |
+| `GHB` | HbA1c | özellik |
+| `TCHOL`, `HDL` | Lipid paneli | özellik |
 
-Etiket kuralları: [docs/etiket-esleme.md](../../docs/etiket-esleme.md)
+Etiket kuralları: [docs/etiket-esleme.md](../../docs/etiket-esleme.md) · Veri kartı: [docs/data-card.md](../../docs/data-card.md)
 
 ## Geliştirme verisi: MIMIC-IV Demo
 

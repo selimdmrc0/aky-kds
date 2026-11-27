@@ -1,7 +1,7 @@
-# Model Servisi Giriş-Çıkış Sözleşmesi (Taslak v1)
+# Model Servisi Giriş-Çıkış Sözleşmesi (v2)
 
 > Rapor §4: "Servisin giriş-çıkış sözleşmesi sabit tutulur, böylece veri seti veya model değişse bile diğer katmanlar etkilenmez."
-> Bu belge NestJS (Klinik API + Bilgilendirme API) ile FastAPI model servisi arasındaki sözleşmedir. Servis Aşama 3'te (Hafta 9) yazılacak; sözleşme şimdiden sabitlenir.
+> Bu belge NestJS (Klinik API + Bilgilendirme API) ile FastAPI model servisi (`model/service/`) arasındaki sözleşmedir. Varsayılan olarak `xgb-nhanes-v2.0` (`artifacts/xgb_v2/`) servis edilir (`AKY_MODEL_DIR` ortam değişkeni ile değiştirilebilir).
 
 ## `POST /v1/predict`
 
@@ -22,31 +22,36 @@
 
 | Alan | Tür | Kural |
 | --- | --- | --- |
-| `age` | int | 20–120 (eğitim verisi ≥20 yaş; altı için `out_of_scope` uyarısı) |
+| `age` | int | 0–120 (eğitim verisi ≥20 yaş; altı için `out_of_scope_age` uyarısı) |
 | `sex` | `"MALE"` \| `"FEMALE"` | zorunlu |
-| `labs[].code` | string | `GET /v1/features` listesindeki kodlardan biri |
-| `labs[].value` | number | sonlu sayı |
+| `labs` | list | en az 1 öğe; aynı `code` tekrarlanamaz |
+| `labs[].code` | string | `GET /v1/features` listesindeki kodlardan biri (47 tahlil) |
+| `labs[].value` | number | sonlu sayı (`NaN`/`Inf` kabul edilmez) |
 | `labs[].unit` | string | standart birim; farklıysa servis 422 döner (birim çevirisi backend'de) |
 
-Eksik tahliller gönderilmez; XGBoost eksik değeri kendisi yönetir.
+Eksik tahliller gönderilmez; XGBoost eksik değeri kendisi yönetir. `crea` gönderilip `egfr` gönderilmezse servis CKD-EPI 2021 formülüyle `egfr` değerini otomatik türetir.
 
 ### Yanıt (200)
 
 ```json
 {
-  "model_version": "xgb-nhanes-v1.0",
-  "status": "AUTO_SUGGESTION",
-  "threshold": 0.75,
+  "model_version": "xgb-nhanes-v2.0",
+  "status": "MANUAL_REVIEW",
+  "threshold": 0.3,
   "top3": [
-    { "specialty": "HEMATOLOGY",    "probability": 0.81 },
-    { "specialty": "NO_REFERRAL",   "probability": 0.09 },
-    { "specialty": "NEPHROLOGY",    "probability": 0.04 }
+    { "specialty": "HEMATOLOGY",  "probability": 0.2917, "lift": 10.28 },
+    { "specialty": "NO_REFERRAL", "probability": 0.5644, "lift": 0.74 },
+    { "specialty": "PULMONOLOGY", "probability": 0.0582, "lift": 0.82 }
+  ],
+  "critical_alerts": [
+    { "specialty": "HEMATOLOGY", "probability": 0.2917, "prior": 0.028381, "lift": 10.28 }
   ],
   "rule_check": {
     "all_normal": false,
-    "missing_required": [],
+    "missing_required": ["hct", "wbc", "plt", "bun", "alt", "ast", "na", "k", "ca", "alb", "tbil"],
     "abnormal": [
-      { "code": "hgb", "value": 9.8, "low": 12.0, "high": 16.0, "flag": "LOW" }
+      { "code": "hgb", "value": 9.8, "low": 12.0, "high": 16.0, "flag": "LOW" },
+      { "code": "mcv", "value": 71.0, "low": 80.0, "high": 100.0, "flag": "LOW" }
     ],
     "critical": []
   },
@@ -59,50 +64,50 @@ Eksik tahliller gönderilmez; XGBoost eksik değeri kendisi yönetir.
       "text": "Hemoglobin referans aralığının altında (9,8 g/dL; referans 12–16) ve bu değer Hematoloji önerisini en çok artıran özelliktir."
     }
   ],
-  "warnings": []
+  "disclaimer": "SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.",
+  "warnings": ["few_labs", "critical_specialty_alert"]
 }
 ```
 
 | Alan | Açıklama |
 | --- | --- |
-| `status` | `AUTO_SUGGESTION` veya `MANUAL_REVIEW` (Top-1 güven < eşik **veya** normal-sonuç koşullarından biri sağlanmadı) |
-| `top3[].probability` | **Kalibre edilmiş** olasılık (isotonic/Platt) |
-| `rule_check.all_normal` | Kural tabanlı kontrol: zorunlu tahliller eksiksiz **ve** hepsi referans aralığında |
-| `rule_check.critical` | Kritik derecede anormal değerler (bilgilendirme modülünde "acilen başvurun" uyarısı) |
-| `explanations` | Yalnızca Top-1 sınıf için SHAP; `text` şablon katmanının çıktısı |
-| `warnings` | ör. `out_of_scope_age`, `few_labs` |
+| `status` | `AUTO_SUGGESTION` veya `MANUAL_REVIEW` |
+| `threshold` | Doğrulama kümesiyle belirlenen aktif güven eşiği (`0.30` for `xgb-nhanes-v2.0`) |
+| `top3` | **Seçenek A:** Öncül-düzeltmeli skor (`probability / prior^β`, `β = 0.85`) ile sıralanır; her öğede gerçek kalibre `probability` ve `lift = probability / prior` döndürülür (bu nedenle `top3[0].probability` her zaman `top3[1].probability`'den büyük olmayabilir) |
+| `critical_alerts` | Kritik sınıflarda (`CARDIOLOGY`, `NEPHROLOGY`, `HEMATOLOGY`) `probability ≥ 0.08` ve `lift ≥ 2.0` sağlayan uyarı listesi |
+| `rule_check.all_normal` | Kural tabanlı kontrol: 15 çekirdek tahlil (`REQUIRED_CORE`) eksiksiz **ve** gönderilen tüm tahliller referans aralığında |
+| `rule_check.critical` | Kritik derecede anormal değerler (bilgilendirme modülünde "acilen başvurun" uyarısı için kullanılır) |
+| `explanations` | Yalnızca Top-1 sınıf için SHAP; `text` şablon katmanının Türkçe çıktısı (`*_measured` bayrakları ve SHAP ≤ 0 özellikler dışlanır) |
+| `disclaimer` | Sabit açıklanabilirlik uyarısı: `"SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz."` |
+| `warnings` | Uyarı kodları listesi (bkz. aşağıda) |
 
-**Normal sonuç kuralı:** Top-1 = `NO_REFERRAL` ise yalnızca `rule_check.all_normal = true` **ve** güven ≥ eşik olduğunda `AUTO_SUGGESTION` döner; aksi halde `MANUAL_REVIEW`.
+**`MANUAL_REVIEW` Tetikleme Kuralları:** Aşağıdakilerden herhangi biri sağlanırsa güven skoruna bakılmaksızın `status = "MANUAL_REVIEW"` döner:
+1. `top3[0].probability < threshold` (`0.30`).
+2. `top3[0].specialty == "NO_REFERRAL"` ve `rule_check.all_normal = false`.
+3. `rule_check.critical` listesi boş değil (kritik tahlil değeri).
+4. `critical_alerts` listesi boş değil (kritik uzmanlık lift uyarısı).
+
+**`warnings` Kodları:**
+- `out_of_scope_age`: `age < 20` (eğitim verisi yetişkinler ≥20 yaş ile sınırlıdır).
+- `few_labs`: 15 çekirdek tahlilden 8'inden azı (`< %50`) gönderildi.
+- `critical_value`: En az bir tahlil kritik düşük/yüksek aralıktadır.
+- `critical_specialty_alert`: En az bir kritik uzmanlık sınıfında `probability ≥ 0.08` ve `lift ≥ 2.0` tespit edildi.
 
 ### Hatalar
 
 | Kod | Durum |
 | --- | --- |
-| 422 | Geçersiz girdi (bilinmeyen kod, birim uyuşmazlığı, sayı dışı değer) |
+| 422 | Geçersiz girdi (bilinmeyen kod, birim uyuşmazlığı, tekrarlanan kod, sayı dışı/`NaN` değer, boş `labs`) |
 | 503 | Model yüklenmedi |
 
 ## `GET /v1/features`
 
-Modelin beklediği tahlil kodları, standart birimleri ve referans aralıkları. Backend `lab_tests` / `reference_ranges` seed'ini buradan doğrular.
+Modelin beklediği 47 tahlil kodu, Türkçe adları, standart birimleri, çekirdek panel bilgisi ve cinsiyete göre referans/kritik aralıkları.
 
 ## `GET /v1/specialties`
 
-Sınıf kodları ve Türkçe adları — [etiket-esleme.md](etiket-esleme.md) ve `specialties` tablosuyla aynı.
+Sınıf kodları, Türkçe adları, sevk ve kritik bölüm bayrakları — [etiket-esleme.md](etiket-esleme.md) ve `specialties` tablosuyla aynı.
 
 ## `GET /health`
 
-`{ "status": "ok", "model_version": "..." }`
-
-## Sınıf Kodları (v1)
-
-| Kod | Ad | Not |
-| --- | --- | --- |
-| `HEMATOLOGY` | Hematoloji | kritik |
-| `ENDOCRINOLOGY` | Endokrinoloji | |
-| `NEPHROLOGY` | Nefroloji | kritik |
-| `GASTROENTEROLOGY` | Gastroenteroloji / Hepatoloji | |
-| `CARDIOLOGY` | Kardiyoloji | kritik |
-| `PULMONOLOGY` | Göğüs Hastalıkları | isteğe bağlı — veri yetersizse çıkarılır |
-| `NO_REFERRAL` | Sevk gerekmiyor | `is_referral = false` |
-
-> Tiroid (MCQ160m) v1'de ayrı sınıf değildir (bkz. eşleme tablosu satır 3).
+Model yüklüyse `200`: `{ "status": "ok", "model_version": "xgb-nhanes-v2.0" }`, yüklü değilse `503`.

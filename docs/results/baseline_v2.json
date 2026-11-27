@@ -1,0 +1,256 @@
+{
+  "model": "LogisticRegression (multinomial, class_weight=balanced, median imputation + eksiklik göstergesi, log1p, standardizasyon)",
+  "dataset": "v2",
+  "n_train": 9619,
+  "n_val": 2061,
+  "n_features": 54,
+  "features": [
+    "age",
+    "sex_female",
+    "wbc",
+    "lym_pct",
+    "mono_pct",
+    "neu_pct",
+    "eos_pct",
+    "baso_pct",
+    "lym_abs",
+    "mono_abs",
+    "neu_abs",
+    "eos_abs",
+    "baso_abs",
+    "rbc",
+    "hgb",
+    "hct",
+    "mcv",
+    "mch",
+    "mchc",
+    "rdw",
+    "plt",
+    "mpv",
+    "alt",
+    "ast",
+    "alp",
+    "ggt",
+    "ldh",
+    "ck",
+    "tbil",
+    "alb",
+    "glob",
+    "tp",
+    "bun",
+    "crea",
+    "ua",
+    "glu",
+    "tg",
+    "na",
+    "k",
+    "cl",
+    "hco3",
+    "ca",
+    "phos",
+    "iron",
+    "osm",
+    "hba1c",
+    "tchol",
+    "hdl",
+    "egfr",
+    "cbc_measured",
+    "biopro_measured",
+    "ghb_measured",
+    "lipid_measured",
+    "n_abnormal"
+  ],
+  "classes": [
+    "HEMATOLOGY",
+    "ENDOCRINOLOGY",
+    "NEPHROLOGY",
+    "GASTROENTEROLOGY",
+    "CARDIOLOGY",
+    "PULMONOLOGY",
+    "NO_REFERRAL"
+  ],
+  "selection_metric": "macro_recall (doğrulama)",
+  "grid": [
+    {
+      "C": 0.01,
+      "top1": 0.3421,
+      "top3": 0.8336,
+      "macro_recall": 0.429
+    },
+    {
+      "C": 0.03,
+      "top1": 0.3426,
+      "top3": 0.8336,
+      "macro_recall": 0.4271
+    },
+    {
+      "C": 0.1,
+      "top1": 0.3401,
+      "top3": 0.8321,
+      "macro_recall": 0.4215
+    },
+    {
+      "C": 0.3,
+      "top1": 0.3377,
+      "top3": 0.8331,
+      "macro_recall": 0.4128
+    },
+    {
+      "C": 1.0,
+      "top1": 0.3377,
+      "top3": 0.8355,
+      "macro_recall": 0.4059
+    },
+    {
+      "C": 3.0,
+      "top1": 0.3372,
+      "top3": 0.836,
+      "macro_recall": 0.4131
+    }
+  ],
+  "best_C": 0.01,
+  "validation": {
+    "n": 2061,
+    "top1_accuracy": 0.3421,
+    "top3_accuracy": 0.8336,
+    "macro_recall": 0.429,
+    "recall_by_class": {
+      "HEMATOLOGY": 0.5593,
+      "ENDOCRINOLOGY": 0.5481,
+      "NEPHROLOGY": 0.4242,
+      "GASTROENTEROLOGY": 0.3036,
+      "CARDIOLOGY": 0.4559,
+      "PULMONOLOGY": 0.4069,
+      "NO_REFERRAL": 0.3048
+    },
+    "recall_critical_mean": 0.4798,
+    "top3_recall_by_class": {
+      "HEMATOLOGY": 0.8475,
+      "ENDOCRINOLOGY": 0.837,
+      "NEPHROLOGY": 0.6364,
+      "GASTROENTEROLOGY": 0.625,
+      "CARDIOLOGY": 0.75,
+      "PULMONOLOGY": 0.8483,
+      "NO_REFERRAL": 0.8466
+    },
+    "top3_recall_critical_mean": 0.7446,
+    "auroc_by_class": {
+      "HEMATOLOGY": 0.8198,
+      "ENDOCRINOLOGY": 0.9146,
+      "NEPHROLOGY": 0.7825,
+      "GASTROENTEROLOGY": 0.6383,
+      "CARDIOLOGY": 0.8122,
+      "PULMONOLOGY": 0.6504,
+      "NO_REFERRAL": 0.7538
+    },
+    "macro_auroc": 0.7674,
+    "ap_by_class": {
+      "HEMATOLOGY": 0.1571,
+      "ENDOCRINOLOGY": 0.5676,
+      "NEPHROLOGY": 0.3919,
+      "GASTROENTEROLOGY": 0.0612,
+      "CARDIOLOGY": 0.1573,
+      "PULMONOLOGY": 0.1268,
+      "NO_REFERRAL": 0.885
+    },
+    "log_loss": 1.5821,
+    "ece": 0.0974,
+    "confusion_matrix": [
+      [
+        33,
+        3,
+        1,
+        6,
+        5,
+        5,
+        6
+      ],
+      [
+        9,
+        74,
+        4,
+        16,
+        27,
+        3,
+        2
+      ],
+      [
+        7,
+        0,
+        14,
+        2,
+        4,
+        3,
+        3
+      ],
+      [
+        5,
+        9,
+        1,
+        17,
+        9,
+        9,
+        6
+      ],
+      [
+        4,
+        11,
+        4,
+        10,
+        31,
+        5,
+        3
+      ],
+      [
+        26,
+        3,
+        7,
+        14,
+        7,
+        59,
+        29
+      ],
+      [
+        237,
+        26,
+        78,
+        271,
+        139,
+        337,
+        477
+      ]
+    ]
+  },
+  "reference_baselines_validation": {
+    "majority_prior": {
+      "top1_accuracy": 0.7593,
+      "top3_accuracy": 0.8952,
+      "macro_recall": 0.1429
+    },
+    "random": {
+      "top1_accuracy": 0.1213,
+      "top3_accuracy": 0.4212,
+      "macro_recall_expected": 0.1429
+    }
+  },
+  "ablations": {
+    "single_diagnosis_only": {
+      "n_train": 9136,
+      "n_val": 1949,
+      "best_C": 0.1,
+      "top1_accuracy": 0.2586,
+      "top3_accuracy": 0.8379,
+      "macro_recall": 0.3943,
+      "recall_critical_mean": 0.3742,
+      "recall_by_class": {
+        "HEMATOLOGY": 0.5,
+        "ENDOCRINOLOGY": 0.7333,
+        "NEPHROLOGY": 0.1111,
+        "GASTROENTEROLOGY": 0.3514,
+        "CARDIOLOGY": 0.5116,
+        "PULMONOLOGY": 0.3517,
+        "NO_REFERRAL": 0.2006
+      }
+    }
+  }
+}
