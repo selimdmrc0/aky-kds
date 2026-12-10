@@ -15,6 +15,11 @@ async function bootstrap() {
     console.warn('UYARI: JWT_SECRET zayıf veya örnek değer. Yalnızca yerel geliştirme için uygundur.');
   }
 
+  // Docker/nginx arkasında gerçek istemci IP'si (giriş hız sınırı ve denetim kaydı için).
+  if (config.get<string>('TRUST_PROXY') === '1') {
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  }
+
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.enableCors({

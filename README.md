@@ -52,6 +52,19 @@ aky-kds/
 
 Ana veri seti: **NHANES 2013–2023 (4 çakışmayan döngü: `2013–2014`, `2015–2016`, `2017–Mart 2020`, `2021–2023`)** (açık erişim). MIMIC-IV erişimi sağlanırsa değerlendirilir; MIMIC-IV verisi ve türevleri **hiçbir koşulda** bu repoya veya harici yapay zeka servislerine yüklenmez (PhysioNet DUA). Ayrıntılar: [model/data/README.md](model/data/README.md).
 
+## Tek komutla çalıştırma (Docker)
+
+Docker Desktop kuruluysa tüm sistem (PostgreSQL, model servisi, klinik API, önyüz) tek komutla açılır:
+
+```bash
+docker compose up --build
+```
+
+- Önyüz: http://localhost:5173 · API: http://localhost:3000/api · Model servisi: http://localhost:8000
+- Eğitilmiş model dosyaları git'te yoktur; `model/artifacts/xgb_v2/` klasöründeki yerel dosyalar konteynere salt okunur bağlanır.
+- Veritabanı açılışta otomatik migrate edilir ve demo verisi yüklenir. Sıfırlamak için: `docker compose down -v`.
+- Yerelde 5432 portu doluysa: `DB_PORT=5434 docker compose up --build`.
+
 ## Geliştirme (hızlı başlangıç)
 
 ### 1. Veritabanı (PostgreSQL)

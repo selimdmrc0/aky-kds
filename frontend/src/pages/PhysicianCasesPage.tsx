@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Col, Container, Form, Row, Spinner, Table } from 'react-bootstrap';
+import { Alert, Badge, Button, Card, Col, Container, Form, Pagination, Row, Spinner, Table } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -18,6 +18,9 @@ export const PhysicianCasesPage: React.FC = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   const [cases, setCases] = useState<CaseListItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const PAGE_SIZE = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
@@ -48,17 +51,27 @@ export const PhysicianCasesPage: React.FC = () => {
           status: statusFilter || undefined,
           predictionStatus: predFilter || undefined,
           search: debouncedSearch || undefined,
+          page,
+          pageSize: PAGE_SIZE,
         },
         controller.signal,
       );
-      setCases(data);
+      setCases(data.items);
+      setTotal(data.total);
     } catch (err) {
       if (controller.signal.aborted) return;
       setError(err instanceof ApiError ? err.message : 'Vakalar yüklenemedi.');
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
+  }, [statusFilter, predFilter, debouncedSearch, page]);
+
+  // Filtre değişince ilk sayfaya dön.
+  useEffect(() => {
+    setPage(1);
   }, [statusFilter, predFilter, debouncedSearch]);
+
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   useEffect(() => {
     void loadCases();
@@ -260,6 +273,19 @@ export const PhysicianCasesPage: React.FC = () => {
             </Table>
           )}
         </Card.Body>
+        {total > 0 && (
+          <Card.Footer className="bg-white d-flex justify-content-between align-items-center small text-muted">
+            <span>
+              Toplam {total} vaka · Sayfa {page} / {pageCount}
+            </span>
+            {pageCount > 1 && (
+              <Pagination size="sm" className="mb-0">
+                <Pagination.Prev disabled={page <= 1} onClick={() => setPage(page - 1)} />
+                <Pagination.Next disabled={page >= pageCount} onClick={() => setPage(page + 1)} />
+              </Pagination>
+            )}
+          </Card.Footer>
+        )}
       </Card>
 
       <NewCaseModal

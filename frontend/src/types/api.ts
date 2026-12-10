@@ -234,3 +234,10 @@ export interface AuditVerifyResultDto {
   totalLogs: number;
   brokenAtId: string | null;
 }
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

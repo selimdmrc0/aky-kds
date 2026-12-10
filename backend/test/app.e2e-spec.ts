@@ -205,11 +205,11 @@ describe('AKY-KDS Clinical API (e2e)', () => {
 
     // Diğer hekim: listede göremez, detayına / tahminine / kararına erişemez (403)
     const list2 = await request(app.getHttpServer())
-      .get('/api/cases')
+      .get('/api/cases?pageSize=100')
       .set('Authorization', `Bearer ${physician2Token}`)
       .expect(200);
-    expect(list2.body.some((c: { id: string }) => c.id === caseId)).toBe(false);
-    for (const c of list2.body as Array<{ assignedPhysician: { id: string } | null }>) {
+    expect(list2.body.items.some((c: { id: string }) => c.id === caseId)).toBe(false);
+    for (const c of list2.body.items as Array<{ assignedPhysician: { id: string } | null }>) {
       expect(c.assignedPhysician?.id).not.toBe(hekim1Id);
     }
     await request(app.getHttpServer())
@@ -228,10 +228,10 @@ describe('AKY-KDS Clinical API (e2e)', () => {
 
     // Yönetici tüm vakaları görür
     const adminList = await request(app.getHttpServer())
-      .get('/api/cases')
+      .get('/api/cases?pageSize=100')
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
-    expect(adminList.body.some((c: { id: string }) => c.id === caseId)).toBe(true);
+    expect(adminList.body.items.some((c: { id: string }) => c.id === caseId)).toBe(true);
   });
 
   it('lets admin reassign an open case; new physician can then decide, old one cannot', async () => {
@@ -314,6 +314,34 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .set('Authorization', `Bearer ${physicianToken}`)
       .send({ birthYear: new Date().getFullYear() + 1, sex: Sex.MALE, labs: [{ code: 'hgb', value: 13 }], autoPredict: false })
       .expect(400);
+  });
+
+  it('computes admin stats consistently with the database', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/admin/stats')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const dbTotal = await prisma.physicianDecision.count();
+    expect(res.body.decisions.total).toBe(dbTotal);
+    const perPhysician = res.body.physicians.reduce((a: number, p: { totalDecisions: number }) => a + p.totalDecisions, 0);
+    expect(perPhysician).toBe(dbTotal);
+    expect(res.body.cases.total).toBe(await prisma.labCase.count());
+  });
+
+  it('paginates the case list', async () => {
+    const server = app.getHttpServer();
+    const p1 = await request(server)
+      .get('/api/cases?page=1&pageSize=2')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(p1.body.items).toHaveLength(2);
+    expect(p1.body.total).toBeGreaterThan(2);
+    const p2 = await request(server)
+      .get('/api/cases?page=2&pageSize=2')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(p2.body.items[0].id).not.toBe(p1.body.items[0].id);
+    await request(server).get('/api/cases?pageSize=1000').set('Authorization', `Bearer ${adminToken}`).expect(400);
   });
 
   it('blocks re-prediction on a decided case', async () => {

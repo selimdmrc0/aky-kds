@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../src/audit/audit.service';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { computeEgfrCkdEpi2021, evaluateLabFlag, pickReferenceRange } from '../src/common/reference.util';
 
 const prisma = new PrismaClient();
@@ -216,6 +217,9 @@ const SYNTHETIC_CASES: SyntheticCaseSpec[] = [
   },
 ];
 
+// Denetim kayıtları uygulamadaki ile aynı kodla (hash zinciri + kilit) yazılır.
+const auditService = new AuditService(prisma as unknown as PrismaService);
+
 async function appendAuditSeed(
   action: string,
   entityType: string,
@@ -223,13 +227,7 @@ async function appendAuditSeed(
   payload: Record<string, unknown>,
   actorId: string | null,
 ) {
-  const last = await prisma.auditLog.findFirst({ orderBy: { id: 'desc' } });
-  const prevHash = last?.hash ?? null;
-  const createdAt = new Date();
-  const hash = AuditService.computeHash({ prevHash, action, entityType, entityId, payload, createdAt });
-  await prisma.auditLog.create({
-    data: { actorId, action, entityType, entityId, payload: payload as any, prevHash, hash, createdAt },
-  });
+  await auditService.append({ actorId, action, entityType, entityId, payload });
 }
 
 async function main() {
