@@ -1,0 +1,29 @@
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: #f4f6f9;
+}
+
+.research-banner {
+  background-color: #fff3cd;
+  border-bottom: 1px solid #ffe69c;
+  color: #664d03;
+  font-size: 0.85rem;
+}
+
+.critical-row {
+  background-color: #f8d7da !important;
+}
+
+.abnormal-row {
+  background-color: #fff3cd !important;
+}
+
+.shap-bar {
+  height: 10px;
+  border-radius: 4px;
+}
+
+.mono-truncate {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+}

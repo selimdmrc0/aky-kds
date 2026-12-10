@@ -120,11 +120,12 @@ model Specialty {
 
 /// Tahlil kataloğu (ör. HGB, GLU, CREA). Gerçek kullanımda LOINC ile eşlenmeli.
 model LabTest {
-  id        Int     @id @default(autoincrement())
-  code      String  @unique // model servisindeki özellik adıyla aynı (ör. "hgb")
-  nameTr    String  @map("name_tr")
-  unit      String // standart birim (ör. g/dL)
-  loincCode String? @map("loinc_code")
+  id           Int     @id @default(autoincrement())
+  code         String  @unique // model servisindeki özellik adıyla aynı (ör. "hgb")
+  nameTr       String  @map("name_tr")
+  unit         String // standart birim (ör. g/dL)
+  loincCode    String? @map("loinc_code")
+  requiredCore Boolean @default(false) @map("required_core")
 
   referenceRanges ReferenceRange[]
   results         LabResult[]
@@ -214,11 +215,14 @@ model LabResult {
 model Prediction {
   id              String           @id @default(uuid())
   caseId          String           @unique @map("case_id")
-  modelVersion    String           @map("model_version") // ör. "xgb-nhanes-v1.0"
+  modelVersion    String           @map("model_version") // ör. "xgb-nhanes-v2.0"
   status          PredictionStatus
   topConfidence   Float            @map("top_confidence") // kalibre edilmiş Top-1 olasılığı
-  threshold       Float // o anki manuel inceleme eşiği (ör. 0.75)
+  threshold       Float // o anki manuel inceleme eşiği (ör. 0.30)
   allNormalByRule Boolean          @map("all_normal_by_rule") // kural tabanlı kontrol sonucu
+  criticalAlerts  Json?            @map("critical_alerts") // kritik uzmanlık lift uyarıları
+  warnings        String[]         @default([])
+  disclaimer      String?
   rawResponse     Json             @map("raw_response") // servis yanıtının tamamı (izlenebilirlik)
   latencyMs       Int?             @map("latency_ms")
   createdAt       DateTime         @default(now()) @map("created_at")
@@ -237,6 +241,7 @@ model PredictionItem {
   rank         Int
   specialtyId  Int    @map("specialty_id")
   probability  Float // kalibre edilmiş olasılık
+  lift         Float? // taban oran katı (probability / prior)
 
   prediction Prediction @relation(fields: [predictionId], references: [id], onDelete: Cascade)
   specialty  Specialty  @relation(fields: [specialtyId], references: [id])

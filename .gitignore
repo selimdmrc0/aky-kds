@@ -44,9 +44,11 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# ── Node ──
+# ── Node / Backend ──
 node_modules/
 dist/
 build/
 coverage/
 .turbo/
+backend/.pgdata/
+backend/.pgdata.log

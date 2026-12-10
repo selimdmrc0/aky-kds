@@ -1,0 +1,143 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { CaseStatus, DecisionType, PredictionStatus } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateDecisionDto } from './dto/create-decision.dto';
+
+@Injectable()
+export class DecisionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async submitDecision(
+    caseId: string,
+    physicianId: string,
+    dto: CreateDecisionDto,
+    ipAddress?: string | null,
+  ) {
+    const labCase = await this.prisma.labCase.findUnique({
+      where: { id: caseId },
+      include: {
+        patient: true,
+        prediction: { include: { items: true } },
+        decision: true,
+      },
+    });
+    if (!labCase) {
+      throw new NotFoundException('Vaka bulunamadı.');
+    }
+    if (labCase.decision) {
+      throw new ConflictException('Bu vaka için hekim kararı zaten verilmiş.');
+    }
+    if (!labCase.prediction) {
+      throw new BadRequestException('Model tahmini üretilmeden karar verilemez.');
+    }
+
+    let selectedSpecialtyId: number | null = null;
+    let selectedRank: number | null = null;
+    let selectedSpecialty: { id: number; code: string; nameTr: string; isReferral: boolean } | null = null;
+
+    if (dto.type === DecisionType.APPROVE) {
+      if (dto.selectedSpecialtyId == null) {
+        throw new BadRequestException('Onay (APPROVE) için Top-3 önerilerden bir bölüm seçilmelidir.');
+      }
+      const matched = labCase.prediction.items.find((it) => it.specialtyId === dto.selectedSpecialtyId);
+      if (!matched) {
+        throw new BadRequestException('Seçilen bölüm modelin Top-3 önerisi içinde değil; OVERRIDE kullanın.');
+      }
+      if (labCase.prediction.status === PredictionStatus.MANUAL_REVIEW && !dto.reason) {
+        throw new BadRequestException('MANUAL_REVIEW durumundaki vakalarda onay için gerekçe kodu zorunludur.');
+      }
+      selectedSpecialtyId = matched.specialtyId;
+      selectedRank = matched.rank;
+    } else if (dto.type === DecisionType.OVERRIDE) {
+      if (dto.selectedSpecialtyId == null) {
+        throw new BadRequestException('OVERRIDE için yönlendirilecek bölüm seçilmelidir.');
+      }
+      if (!dto.reason) {
+        throw new BadRequestException('OVERRIDE kararında gerekçe kodu zorunludur.');
+      }
+      selectedSpecialtyId = dto.selectedSpecialtyId;
+    } else if (dto.type === DecisionType.REJECT) {
+      if (dto.selectedSpecialtyId != null) {
+        throw new BadRequestException('REJECT kararında bölüm seçilemez.');
+      }
+      if (!dto.reason) {
+        throw new BadRequestException('REJECT kararında gerekçe kodu zorunludur.');
+      }
+    }
+
+    if (selectedSpecialtyId != null) {
+      const spec = await this.prisma.specialty.findUnique({ where: { id: selectedSpecialtyId } });
+      if (!spec || !spec.isActive) {
+        throw new BadRequestException('Geçersiz veya pasif uzmanlık bölümü.');
+      }
+      selectedSpecialty = spec;
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const decision = await tx.physicianDecision.create({
+        data: {
+          caseId,
+          physicianId,
+          type: dto.type,
+          selectedSpecialtyId,
+          selectedRank,
+          reason: dto.reason ?? null,
+          note: dto.note?.trim() || null,
+          timeToDecisionMs: dto.timeToDecisionMs ?? null,
+        },
+        include: {
+          selectedSpecialty: true,
+          physician: { select: { id: true, fullName: true, email: true } },
+        },
+      });
+
+      await tx.labCase.update({
+        where: { id: caseId },
+        data: { status: CaseStatus.DECIDED },
+      });
+
+      await this.audit.append(
+        {
+          actorId: physicianId,
+          action: `DECISION_${dto.type}`,
+          entityType: 'PhysicianDecision',
+          entityId: decision.id,
+          payload: {
+            caseId,
+            type: dto.type,
+            selectedSpecialtyCode: selectedSpecialty?.code ?? null,
+            selectedRank,
+            reason: dto.reason ?? null,
+            timeToDecisionMs: dto.timeToDecisionMs ?? null,
+          },
+          ipAddress: ipAddress ?? null,
+        },
+        tx,
+      );
+
+      let notification: unknown = null;
+      if (selectedSpecialty && (dto.type === DecisionType.APPROVE || dto.type === DecisionType.OVERRIDE)) {
+        notification = await this.notifications.createSimulatedNotification(tx, {
+          decisionId: decision.id,
+          patientId: labCase.patientId,
+          specialty: selectedSpecialty,
+          actorId: physicianId,
+          ipAddress,
+        });
+      }
+
+      return { decision, notification };
+    });
+  }
+}

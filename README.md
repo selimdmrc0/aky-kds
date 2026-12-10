@@ -44,8 +44,8 @@ aky-kds/
 | 1 | 5 | Proje tanımı, veri erişimi, etiket stratejisi, mimari, ER | ✅ Tamamlandı |
 | 2 | 7 | Veri hazırlama, baseline (lojistik regresyon) | ✅ Tamamlandı |
 | 3 | 9 | XGBoost, kalibrasyon, SHAP, FastAPI servisi | ✅ Tamamlandı |
-| 4 | 11 | Backend, veritabanı, hekim paneli | 🟡 Sıradaki |
-| 5 | 13 | Tahlil yükleme modülü, entegrasyon, test | ⬜ |
+| 4 | 11 | Backend, veritabanı, hekim paneli | ✅ Tamamlandı |
+| 5 | 13 | Tahlil yükleme modülü, entegrasyon, test | 🟡 Sıradaki |
 | 6 | 14 | Final değerlendirme ve gösterim | ⬜ |
 
 ## Veri
@@ -54,25 +54,52 @@ Ana veri seti: **NHANES 2013–2023 (4 çakışmayan döngü: `2013–2014`, `20
 
 ## Geliştirme (hızlı başlangıç)
 
-```bash
-# PostgreSQL
-docker compose up -d db
+### 1. Veritabanı (PostgreSQL)
 
-# Model ortamı
+Docker ile veya yerel PostgreSQL 15+ ile çalıştırılabilir. Yerel PostgreSQL (port `5433`) kullanılıyorsa:
+
+```bash
+# Docker alternatifi (varsayılan port 5432):
+# docker compose up -d db
+
+# Yerel PostgreSQL 15 örneği (Windows PowerShell, port 5433):
+& "C:\Program Files\PostgreSQL\15\bin\pg_ctl.exe" -D "backend\.pgdata" -l "backend\.pgdata.log" -o "-p 5433" start
+```
+
+### 2. Model Servisi (Python / FastAPI — Port 8000)
+
+```bash
 cd model
 python -m venv .venv
 .venv\Scripts\activate        # Windows
 pip install -r requirements.txt
 
-# Modeli yeniden üretme (`v2`) ve FastAPI servisini başlatma
-python -m src.download
-python -m src.build_dataset --version v2
-python -m src.split --version v2
-python -m src.train_xgb --version v2
-python -m src.calibrate --version v2
-python -m src.decision_rules --version v2
-python -m src.threshold --version v2
+# Model (`v2`) hazır değilse yeniden üretme:
+# python -m src.download && python -m src.build_dataset --version v2 && python -m src.split --version v2
+# python -m src.train_xgb --version v2 && python -m src.calibrate --version v2
 uvicorn service.main:app --port 8000
 ```
 
-Backend ve frontend kurulumu ilgili aşamalarda eklenecek (bkz. klasör README'leri).
+### 3. Klinik API (NestJS + Prisma — Port 3000) ve Önyüz (React + Vite — Port 5173)
+
+```bash
+# Backend
+cd backend
+cp .env.example .env          # Yerel PG 5433 için DATABASE_URL portunu 5433 yapın
+npm install
+npx prisma migrate dev
+npx prisma db seed
+npm run build && npm start    # veya geliştirme için: npm run start:dev
+
+# Frontend (yeni terminal)
+cd frontend
+npm install
+npm run dev
+```
+
+Demo giriş hesapları (`backend/prisma/seed.ts`):
+- Hekim 1: `hekim@akykds.local` / `Hekim123!`
+- Hekim 2: `hekim2@akykds.local` / `Hekim123!`
+- Yönetici: `yonetici@akykds.local` / `Admin123!`
+
+Ayrıntılar için [backend/README.md](backend/README.md) ve [frontend/README.md](frontend/README.md) dosyalarına bakın.

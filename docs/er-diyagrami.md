@@ -1,8 +1,8 @@
-# ER Diyagramı ve Veritabanı Şeması (Taslak v1)
+# ER Diyagramı ve Veritabanı Şeması (v1 + Aşama 4 Güncellemesi)
 
-> Aşama 1 / Hafta 5 teslimi. Kaynak şema: [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma)
+> Aşama 1 taslağı + Aşama 4 (Hafta 11) uygulama güncellemesi. Kaynak şema: [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma)
 
-Veritabanı yalnızca **klinik akışı** (hekim paneli) saklar. Tahlil yükleme (bilgilendirme) modülü bu veritabanına **yazmaz**; yüklenen veri varsayılan olarak saklanmaz (Rapor §3.1, §4).
+Veritabanı yalnızca **klinik akışı** (hekim paneli) saklar. Tahlil yükleme (bilgilendirme) modülü Aşama 5'te eklenecek olup bu veritabanına **yazmaz**; yüklenen veri varsayılan olarak saklanmaz (Rapor §3.1, §4).
 
 ## Diyagram
 
@@ -58,6 +58,7 @@ erDiagram
         string name_tr
         string unit
         string loinc_code
+        bool required_core "kural katmanı zorunlu çekirdek"
     }
     REFERENCE_RANGES {
         int id PK
@@ -94,6 +95,9 @@ erDiagram
         float top_confidence
         float threshold
         bool all_normal_by_rule
+        json critical_alerts "Adım 2 kritik lift uyarıları"
+        string[] warnings
+        string disclaimer
         json raw_response
     }
     PREDICTION_ITEMS {
@@ -102,6 +106,7 @@ erDiagram
         int rank "1..3"
         int specialty_id FK
         float probability
+        float lift "probability / prior"
     }
     EXPLANATIONS {
         uuid id PK
@@ -167,11 +172,11 @@ erDiagram
 3. **Gerekçe kodu (`reason`)**: OVERRIDE ve REJECT'te, ayrıca `MANUAL_REVIEW` vakada onayda zorunludur. Bu kontrol NestJS servis katmanında yapılır. Hekim reddi model hatası anlamına gelmeyebileceği için (Rapor §10) `SUSPECTED_MODEL_ERROR` ayrı bir koddur; yeniden eğitime yalnızca incelenmiş kayıtlar alınır.
 4. **Otomasyon yanılgısı izleme**: `time_to_decision_ms` ve karar türleri üzerinden hekim bazında onay/override oranı raporlanır (yönetici rolü).
 5. **`raw_response` (JSON)** model servisinin tüm yanıtını saklar; model sürümü değişse bile geçmiş öneriler yeniden üretilebilir/izlenebilir.
-6. **Denetim kaydı değiştirilemezliği**: uygulama yalnızca `INSERT` yapar, her satır önceki satırın hash'ini içerir. Aşama 4'te `UPDATE/DELETE`'i engelleyen PostgreSQL trigger'ı migration olarak eklenecek.
+6. **Denetim kaydı değiştirilemezliği**: Uygulama yalnızca `INSERT` yapar; her satır kanonik (anahtar sıralı) JSON serileştirmesiyle hesaplanan önceki satırın SHA-256 hash'ini (`prev_hash`, `hash`) taşır. `UPDATE` ve `DELETE` işlemleri `20261205110436_audit_logs_immutable_trigger` migration'ındaki `trg_audit_logs_immutable` (`prevent_audit_log_modification()`) PostgreSQL tetikleyicisi ile veritabanı katmanında engellenir.
 7. **Veri minimizasyonu**: hasta adı, TC kimlik no tutulmaz; telefon maskeli tutulur ve yalnızca SMS simülasyonu içindir.
 
-## Açık Sorular (Aşama 2–4'te netleşecek)
+## Aşama 4 Durum Notları
 
-- Nihai tahlil listesi (40–100 tahlil) Aşama 2'de NHANES dosyalarından çıkarılınca `lab_tests` seed verisi hazırlanacak.
-- Tiroid ve Göğüs Hastalıkları sınıflarının v1'de kalıp kalmayacağı (`specialties.is_active`) veri sayısına göre belirlenecek.
-- Bir vaka için birden fazla tahmin (ör. model sürümü değişince yeniden tahmin) gerekirse `predictions.case_id` üzerindeki tekillik kaldırılacak.
+- `lab_tests` tablosu 47 tahlil (`model/src/features.py` 46 özellik + `egfr`) ve `model/src/reference_ranges.csv` referans aralıklarıyla seed edilmiştir; 15 temel tahlilde `required_core = true` işaretlidir.
+- `specialties` tablosunda `xgb-nhanes-v2.0` ile uyumlu 7 sınıf (`HEMATOLOGY`, `ENDOCRINOLOGY`, `NEPHROLOGY`, `GASTROENTEROLOGY`, `CARDIOLOGY`, `PULMONOLOGY`, `NO_REFERRAL`) aktif olarak seed edilmiştir.
+- Bir vaka için model yeniden çalıştırıldığında `PredictionsService` mevcut tahmini transaction içinde yeniler; yeniden eğitim veya sürüm geçmişi gerektiğinde `predictions.case_id` tekilliği kaldırılabilir.

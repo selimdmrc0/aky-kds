@@ -1,0 +1,190 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { DecisionReason, DecisionType, Sex } from '@prisma/client';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
+
+describe('AKY-KDS Clinical API (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let physicianToken: string;
+  let adminToken: string;
+  let originalFetch: typeof global.fetch;
+
+  beforeAll(async () => {
+    originalFetch = global.fetch;
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        model_version: 'xgb-nhanes-v2.0',
+        status: 'MANUAL_REVIEW',
+        threshold: 0.3,
+        top3: [
+          { specialty: 'HEMATOLOGY', probability: 0.29, lift: 10.22 },
+          { specialty: 'NO_REFERRAL', probability: 0.56, lift: 0.74 },
+          { specialty: 'PULMONOLOGY', probability: 0.06, lift: 0.85 },
+        ],
+        critical_alerts: [{ specialty: 'HEMATOLOGY', probability: 0.29, prior: 0.028381, lift: 10.22 }],
+        rule_check: { all_normal: false, missing_required: [], abnormal: [], critical: [] },
+        explanations: [
+          {
+            rank: 1,
+            feature: 'hgb',
+            value: 9.2,
+            shap: 1.35,
+            text: 'Hemoglobin referans aralığının altında (9,2 g/dL; referans 12–16) ve bu değer Hematoloji önerisini en çok artıran özelliktir.',
+          },
+        ],
+        disclaimer: 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.',
+        warnings: ['critical_specialty_alert'],
+      }),
+    })) as unknown as typeof fetch;
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    await app.init();
+
+    prisma = app.get(PrismaService);
+
+    const physLogin = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: 'hekim@akykds.local', password: 'Hekim123!' })
+      .expect(201);
+    physicianToken = physLogin.body.accessToken;
+
+    const adminLogin = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: 'yonetici@akykds.local', password: 'Admin123!' })
+      .expect(201);
+    adminToken = adminLogin.body.accessToken;
+  });
+
+  afterAll(async () => {
+    global.fetch = originalFetch;
+    await app.close();
+  });
+
+  it('enforces role guard: PHYSICIAN cannot access /api/admin/stats', async () => {
+    await request(app.getHttpServer())
+      .get('/api/admin/stats')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .expect(403);
+  });
+
+  it('runs full case -> predict -> decision -> SMS -> double-decision 409 -> audit verify flow', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({
+        birthYear: 1988,
+        sex: Sex.FEMALE,
+        labs: [
+          { code: 'hgb', value: 9.2 },
+          { code: 'mcv', value: 70.0 },
+          { code: 'crea', value: 0.8 },
+        ],
+      })
+      .expect(201);
+
+    const caseId: string = createRes.body.id;
+    const hemaSpecId: number = createRes.body.prediction.items[0].specialtyId;
+    expect(createRes.body.prediction.status).toBe('MANUAL_REVIEW');
+
+    // MANUAL_REVIEW vakada gerekçesiz onay -> 400
+    await request(app.getHttpServer())
+      .post(`/api/cases/${caseId}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({
+        type: DecisionType.APPROVE,
+        selectedSpecialtyId: hemaSpecId,
+        timeToDecisionMs: 4200,
+      })
+      .expect(400);
+
+    // Gerekçeli onay -> 201 + nötr SMS
+    const decRes = await request(app.getHttpServer())
+      .post(`/api/cases/${caseId}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({
+        type: DecisionType.APPROVE,
+        selectedSpecialtyId: hemaSpecId,
+        reason: DecisionReason.CLINICAL_JUDGEMENT,
+        note: 'E2E test onayı',
+        timeToDecisionMs: 5100,
+      })
+      .expect(201);
+
+    expect(decRes.body.notification.message).toBe(
+      'Hekiminizin önerisiyle Hematoloji için randevu almanız önerilir.',
+    );
+
+    // İkinci karar -> 409 Conflict
+    await request(app.getHttpServer())
+      .post(`/api/cases/${caseId}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({
+        type: DecisionType.REJECT,
+        reason: DecisionReason.INSUFFICIENT_DATA,
+      })
+      .expect(409);
+
+    // Hash zinciri doğrulaması
+    const verifyRes = await request(app.getHttpServer())
+      .get('/api/admin/audit-logs/verify')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(verifyRes.body.valid).toBe(true);
+  });
+
+  it('rejects OVERRIDE without reason with 400', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({
+        birthYear: 1990,
+        sex: Sex.MALE,
+        labs: [{ code: 'hgb', value: 14.2 }, { code: 'crea', value: 0.9 }],
+      })
+      .expect(201);
+
+    const specsRes = await request(app.getHttpServer())
+      .get('/api/catalog/specialties')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .expect(200);
+    const nephId = specsRes.body.find((s: { code: string }) => s.code === 'NEPHROLOGY').id;
+
+    await request(app.getHttpServer())
+      .post(`/api/cases/${createRes.body.id}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ type: DecisionType.OVERRIDE, selectedSpecialtyId: nephId })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(`/api/cases/${createRes.body.id}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({
+        type: DecisionType.OVERRIDE,
+        selectedSpecialtyId: nephId,
+        reason: DecisionReason.PATIENT_HISTORY,
+        timeToDecisionMs: 3800,
+      })
+      .expect(201);
+  });
+
+  it('blocks UPDATE and DELETE on audit_logs via PostgreSQL trigger', async () => {
+    await expect(
+      prisma.$executeRawUnsafe(`UPDATE audit_logs SET action = 'TAMPERED' WHERE id = (SELECT MIN(id) FROM audit_logs)`),
+    ).rejects.toThrow();
+
+    await expect(
+      prisma.$executeRawUnsafe(`DELETE FROM audit_logs WHERE id = (SELECT MIN(id) FROM audit_logs)`),
+    ).rejects.toThrow();
+  });
+});

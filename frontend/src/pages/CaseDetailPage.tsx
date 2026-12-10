@@ -1,0 +1,546 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Container,
+  Form,
+  ProgressBar,
+  Row,
+  Spinner,
+  Table,
+} from 'react-bootstrap';
+import { Link, useParams } from 'react-router-dom';
+import { api, ApiError } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
+import { CaseDetailDto, DecisionReason, DecisionType, Specialty } from '../types/api';
+import {
+  CASE_STATUS_LABEL,
+  DECISION_REASON_LABEL,
+  DECISION_TYPE_LABEL,
+  FLAG_BADGE,
+  FLAG_LABEL,
+  formatDateTime,
+  formatPct,
+  PREDICTION_STATUS_LABEL,
+  SEX_LABEL,
+  SPECIALTY_TR_BY_CODE,
+} from '../utils/labels';
+
+export const CaseDetailPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const openedAtRef = useRef<number>(Date.now());
+
+  const [detail, setDetail] = useState<CaseDetailDto | null>(null);
+  const [specialties, setSpecialties] = useState<Specialty[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [predicting, setPredicting] = useState(false);
+  const [submittingDecision, setSubmittingDecision] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [decisionType, setDecisionType] = useState<DecisionType>('APPROVE');
+  const [selectedSpecialtyId, setSelectedSpecialtyId] = useState<number | ''>('');
+  const [reason, setReason] = useState<DecisionReason | ''>('');
+  const [note, setNote] = useState('');
+
+  const loadData = useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const [c, specs] = await Promise.all([api.getCaseDetail(id), api.getSpecialties()]);
+      setDetail(c);
+      setSpecialties(specs.filter((s) => s.isActive));
+      if (c.prediction?.items?.[0]) {
+        setSelectedSpecialtyId(c.prediction.items[0].specialtyId);
+      } else if (specs[0]) {
+        setSelectedSpecialtyId(specs[0].id);
+      }
+      openedAtRef.current = Date.now();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Vaka detayı yüklenemedi.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const handlePredict = async () => {
+    if (!id) return;
+    setPredicting(true);
+    setError(null);
+    try {
+      await api.predictCase(id);
+      await loadData();
+      setSuccessMsg('Model tahmini ve SHAP açıklamaları üretildi.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Model tahmini üretilemedi.');
+    } finally {
+      setPredicting(false);
+    }
+  };
+
+  const isManualReview = detail?.prediction?.status === 'MANUAL_REVIEW';
+  const reasonRequired =
+    decisionType === 'OVERRIDE' ||
+    decisionType === 'REJECT' ||
+    (decisionType === 'APPROVE' && Boolean(isManualReview));
+
+  const handleDecisionTypeChange = (nextType: DecisionType) => {
+    setDecisionType(nextType);
+    if (nextType === 'APPROVE' && detail?.prediction?.items?.[0]) {
+      setSelectedSpecialtyId(detail.prediction.items[0].specialtyId);
+    }
+  };
+
+  const handleSubmitDecision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id) return;
+    setError(null);
+    setSuccessMsg(null);
+
+    if (reasonRequired && !reason) {
+      setError('Bu karar türü / manuel inceleme durumu için gerekçe kodu seçmek zorunludur.');
+      return;
+    }
+
+    if ((decisionType === 'APPROVE' || decisionType === 'OVERRIDE') && selectedSpecialtyId === '') {
+      setError('Lütfen yönlendirilecek bölümü seçiniz.');
+      return;
+    }
+
+    setSubmittingDecision(true);
+    try {
+      const elapsedMs = Math.max(0, Date.now() - openedAtRef.current);
+      await api.submitDecision(id, {
+        type: decisionType,
+        selectedSpecialtyId: decisionType === 'REJECT' ? null : Number(selectedSpecialtyId),
+        reason: reason || undefined,
+        note: note.trim() || undefined,
+        timeToDecisionMs: elapsedMs,
+      });
+      await loadData();
+      setSuccessMsg('Hekim kararı ve denetim kaydı başarıyla kaydedildi.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Karar kaydedilemedi.');
+    } finally {
+      setSubmittingDecision(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <Container className="py-5 text-center">
+        <Spinner animation="border" />
+      </Container>
+    );
+  }
+
+  if (!detail) {
+    return (
+      <Container className="py-4">
+        <Alert variant="danger">{error ?? 'Vaka bulunamadı.'}</Alert>
+        <Link to="/hekim" className="btn btn-outline-secondary btn-sm">
+          ← Vaka Kuyruğuna Dön
+        </Link>
+      </Container>
+    );
+  }
+
+  const pred = detail.prediction;
+  const maxAbsShap =
+    pred && pred.explanations.length > 0
+      ? Math.max(...pred.explanations.map((ex) => Math.abs(ex.shapValue)), 0.01)
+      : 1;
+
+  return (
+    <Container className="py-4">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <Link to="/hekim" className="text-decoration-none small">
+            ← Hekim Vaka Kuyruğuna Dön
+          </Link>
+          <h3 className="mb-0 mt-1">
+            Vaka: {detail.patient.protocolNo}{' '}
+            <Badge
+              bg={
+                detail.status === 'DECIDED'
+                  ? 'success'
+                  : detail.status === 'AWAITING_DECISION'
+                    ? 'primary'
+                    : 'secondary'
+              }
+              className="fs-6"
+            >
+              {CASE_STATUS_LABEL[detail.status]}
+            </Badge>
+          </h3>
+        </div>
+        <div className="text-muted small">
+          Yaş: <strong>{detail.ageAtCase}</strong> · Cinsiyet:{' '}
+          <strong>{SEX_LABEL[detail.patient.sex]}</strong> · İletişim:{' '}
+          <strong>{detail.patient.phoneMasked ?? '-'}</strong>
+        </div>
+      </div>
+
+      {error && <Alert variant="danger">{error}</Alert>}
+      {successMsg && <Alert variant="success">{successMsg}</Alert>}
+
+      <Row className="g-3">
+        {/* Modül 1: Nesnel Veri Paneli */}
+        <Col lg={5}>
+          <Card className="shadow-sm border-0 h-100">
+            <Card.Header className="bg-white fw-semibold">
+              1. Nesnel Veri Paneli (Referans Karşılaştırmalı Tahliller)
+            </Card.Header>
+            <Card.Body className="p-0">
+              <Table size="sm" responsive className="mb-0 align-middle">
+                <thead className="table-light">
+                  <tr>
+                    <th>Tahlil</th>
+                    <th>Değer</th>
+                    <th>Referans</th>
+                    <th>Durum</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.results.map((r) => {
+                    const rowClass =
+                      r.flag === 'CRITICAL_LOW' || r.flag === 'CRITICAL_HIGH'
+                        ? 'critical-row'
+                        : r.flag === 'LOW' || r.flag === 'HIGH'
+                          ? 'abnormal-row'
+                          : '';
+                    const refText = r.referenceRange
+                      ? `${r.referenceRange.low ?? '-'} – ${r.referenceRange.high ?? '-'}`
+                      : '-';
+                    return (
+                      <tr key={r.id} className={rowClass}>
+                        <td>
+                          <div className="fw-semibold small">{r.labTest.nameTr}</div>
+                          <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                            {r.labTest.code}
+                            {r.labTest.requiredCore ? ' · Zorunlu çekirdek' : ''}
+                          </div>
+                        </td>
+                        <td>
+                          <strong>{r.value}</strong>{' '}
+                          <span className="text-muted small">{r.unit}</span>
+                        </td>
+                        <td className="small text-muted">{refText}</td>
+                        <td>
+                          <Badge
+                            bg={FLAG_BADGE[r.flag]}
+                            text={r.flag === 'LOW' || r.flag === 'HIGH' ? 'dark' : undefined}
+                          >
+                            {FLAG_LABEL[r.flag]}
+                          </Badge>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </Card.Body>
+          </Card>
+        </Col>
+
+        {/* Modül 2: Yapay Zeka Karar & SHAP Gerekçelendirme Paneli */}
+        <Col lg={4}>
+          <Card className="shadow-sm border-0 h-100">
+            <Card.Header className="bg-white fw-semibold d-flex justify-content-between align-items-center">
+              <span>2. Yapay Zeka Karar &amp; SHAP Paneli</span>
+              {pred && (
+                <Badge bg="dark" className="fw-normal">
+                  {pred.modelVersion}
+                </Badge>
+              )}
+            </Card.Header>
+            <Card.Body>
+              {!pred ? (
+                <div className="text-center py-4">
+                  <p className="text-muted">Bu vaka için henüz model tahmini üretilmemiş.</p>
+                  <Button variant="primary" disabled={predicting} onClick={() => void handlePredict()}>
+                    {predicting ? (
+                      <>
+                        <Spinner size="sm" className="me-2" /> Model Çalıştırılıyor...
+                      </>
+                    ) : (
+                      'Model Tahmini Üret (xgb-nhanes-v2.0)'
+                    )}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <Badge
+                      bg={pred.status === 'AUTO_SUGGESTION' ? 'info' : 'warning'}
+                      text={pred.status === 'AUTO_SUGGESTION' ? undefined : 'dark'}
+                      className="fs-6"
+                    >
+                      {PREDICTION_STATUS_LABEL[pred.status]}
+                    </Badge>
+                    <span className="small text-muted">
+                      Eşik: {formatPct(pred.threshold)} · Top-1: {formatPct(pred.topConfidence)}
+                    </span>
+                  </div>
+
+                  {pred.allNormalByRule && (
+                    <Alert variant="success" className="py-2 small">
+                      Kural katmanı: Tüm zorunlu çekirdek tahliller referans aralığı içinde.
+                    </Alert>
+                  )}
+
+                  {pred.criticalAlerts && pred.criticalAlerts.length > 0 && (
+                    <Alert variant="danger" className="py-2 small">
+                      <strong>Kritik Bölüm Uyarısı:</strong>
+                      <ul className="mb-0 mt-1 ps-3">
+                        {pred.criticalAlerts.map((ca, idx) => (
+                          <li key={idx}>
+                            {SPECIALTY_TR_BY_CODE[ca.specialty] ?? ca.specialty}:{' '}
+                            {formatPct(ca.probability)} (Temel oran: {formatPct(ca.prior)}, Lift:{' '}
+                            {ca.lift.toFixed(1)}x)
+                          </li>
+                        ))}
+                      </ul>
+                    </Alert>
+                  )}
+
+                  {pred.warnings && pred.warnings.length > 0 && (
+                    <div className="mb-3 d-flex flex-wrap gap-1">
+                      {pred.warnings.map((w, i) => (
+                        <Badge key={i} bg="secondary">
+                          {w}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+
+                  <h6 className="mt-3 mb-2">Top-3 Poliklinik Olasılıkları</h6>
+                  {pred.items.map((item) => (
+                    <div key={item.id} className="mb-2">
+                      <div className="d-flex justify-content-between small">
+                        <span>
+                          <strong>#{item.rank}</strong> {item.specialty.nameTr}
+                        </span>
+                        <span>
+                          {formatPct(item.probability)}
+                          {item.lift != null ? ` (Lift ${item.lift.toFixed(2)}x)` : ''}
+                        </span>
+                      </div>
+                      <ProgressBar
+                        now={Math.round(item.probability * 100)}
+                        variant={item.rank === 1 ? 'primary' : 'info'}
+                        style={{ height: '8px' }}
+                      />
+                    </div>
+                  ))}
+
+                  <h6 className="mt-4 mb-2">SHAP Öznitelik Katkıları</h6>
+                  {pred.explanations.map((ex) => {
+                    const widthPct = Math.min(
+                      100,
+                      Math.round((Math.abs(ex.shapValue) / maxAbsShap) * 100),
+                    );
+                    const positive = ex.shapValue >= 0;
+                    return (
+                      <div key={ex.id} className="mb-2 pb-2 border-bottom">
+                        <div className="d-flex justify-content-between small">
+                          <strong>
+                            {ex.rank}. {ex.featureCode}
+                            {ex.featureValue != null ? ` = ${ex.featureValue}` : ''}
+                          </strong>
+                          <span className={positive ? 'text-danger' : 'text-primary'}>
+                            {positive ? '+' : ''}
+                            {ex.shapValue.toFixed(3)}
+                          </span>
+                        </div>
+                        <div className="bg-light rounded my-1">
+                          <div
+                            className={`shap-bar ${positive ? 'bg-danger' : 'bg-primary'}`}
+                            style={{ width: `${widthPct}%` }}
+                          />
+                        </div>
+                        {ex.text && <div className="small text-muted">{ex.text}</div>}
+                      </div>
+                    );
+                  })}
+
+                  <div className="small text-muted mt-3 fst-italic">
+                    {pred.disclaimer ?? 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.'}
+                  </div>
+                </>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+
+        {/* Modül 3: Hekim Onay & Aksiyon Paneli */}
+        <Col lg={3}>
+          <Card className="shadow-sm border-0 h-100">
+            <Card.Header className="bg-white fw-semibold">
+              3. Hekim Onay &amp; Aksiyon Paneli
+            </Card.Header>
+            <Card.Body>
+              {detail.decision ? (
+                <>
+                  <Alert variant="success" className="py-2">
+                    <strong>Karar Tamamlandı</strong>
+                    <div className="small mt-1">
+                      <div>Tür: {DECISION_TYPE_LABEL[detail.decision.type]}</div>
+                      <div>
+                        Bölüm: {detail.decision.selectedSpecialty?.nameTr ?? 'Sevk seçilmedi'}
+                      </div>
+                      {detail.decision.reason && (
+                        <div>Gerekçe: {DECISION_REASON_LABEL[detail.decision.reason]}</div>
+                      )}
+                      {detail.decision.note && <div>Not: {detail.decision.note}</div>}
+                      <div>Hekim: {detail.decision.physician.fullName}</div>
+                      <div>Tarih: {formatDateTime(detail.decision.decidedAt)}</div>
+                      {detail.decision.timeToDecisionMs != null && (
+                        <div>
+                          İnceleme Süresi:{' '}
+                          {(detail.decision.timeToDecisionMs / 1000).toFixed(1)} sn
+                        </div>
+                      )}
+                    </div>
+                  </Alert>
+
+                  {detail.decision.notification && (
+                    <Card bg="light" className="border">
+                      <Card.Body className="py-2 px-3">
+                        <div className="d-flex justify-content-between align-items-center mb-1">
+                          <strong className="small">Simüle Edilmiş Hasta SMS</strong>
+                          <Badge bg="secondary">{detail.decision.notification.template}</Badge>
+                        </div>
+                        <p className="small mb-1">"{detail.decision.notification.message}"</p>
+                        <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                          Nötr bilgilendirme kuralı: Mesajda kesin tanı veya tahlil değeri yer almaz.
+                        </div>
+                      </Card.Body>
+                    </Card>
+                  )}
+                </>
+              ) : !pred ? (
+                <Alert variant="secondary" className="small">
+                  Karar verebilmek için önce model tahmini üretilmelidir.
+                </Alert>
+              ) : user?.role !== 'PHYSICIAN' ? (
+                <Alert variant="info" className="small">
+                  Yalnızca hekim rolündeki kullanıcılar klinik karar verebilir (şu anki rol: Yönetici).
+                </Alert>
+              ) : (
+                <Form onSubmit={handleSubmitDecision}>
+                  <Form.Group className="mb-3">
+                    <Form.Label className="small fw-semibold">Karar Türü</Form.Label>
+                    <Form.Select
+                      value={decisionType}
+                      onChange={(e) => handleDecisionTypeChange(e.target.value as DecisionType)}
+                    >
+                      <option value="APPROVE">Onayla (Top-3 Öneriden Seç)</option>
+                      <option value="OVERRIDE">Değiştir / Override (Başka Bölüm)</option>
+                      <option value="REJECT">Reddet / Ek Veri İste</option>
+                    </Form.Select>
+                  </Form.Group>
+
+                  {decisionType === 'APPROVE' && (
+                    <Form.Group className="mb-3">
+                      <Form.Label className="small fw-semibold">Top-3 Öneriden Bölüm Seçin</Form.Label>
+                      <Form.Select
+                        value={selectedSpecialtyId}
+                        onChange={(e) => setSelectedSpecialtyId(Number(e.target.value))}
+                        required
+                      >
+                        {pred.items.map((it) => (
+                          <option key={it.specialtyId} value={it.specialtyId}>
+                            #{it.rank} {it.specialty.nameTr} ({formatPct(it.probability)})
+                          </option>
+                        ))}
+                      </Form.Select>
+                    </Form.Group>
+                  )}
+
+                  {decisionType === 'OVERRIDE' && (
+                    <Form.Group className="mb-3">
+                      <Form.Label className="small fw-semibold">Yönlendirilecek Bölüm</Form.Label>
+                      <Form.Select
+                        value={selectedSpecialtyId}
+                        onChange={(e) => setSelectedSpecialtyId(Number(e.target.value))}
+                        required
+                      >
+                        {specialties.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.nameTr}
+                          </option>
+                        ))}
+                      </Form.Select>
+                    </Form.Group>
+                  )}
+
+                  <Form.Group className="mb-3">
+                    <Form.Label className="small fw-semibold">
+                      Gerekçe Kodu {reasonRequired ? <span className="text-danger">*</span> : '(Opsiyonel)'}
+                    </Form.Label>
+                    <Form.Select
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value as DecisionReason | '')}
+                      required={reasonRequired}
+                    >
+                      <option value="">Seçiniz...</option>
+                      {(Object.keys(DECISION_REASON_LABEL) as DecisionReason[]).map((key) => (
+                        <option key={key} value={key}>
+                          {DECISION_REASON_LABEL[key]}
+                        </option>
+                      ))}
+                    </Form.Select>
+                    {reasonRequired && (
+                      <Form.Text className="text-warning-emphasis">
+                        {isManualReview && decisionType === 'APPROVE'
+                          ? 'MANUAL_REVIEW vakasında onay için gerekçe zorunludur.'
+                          : 'OVERRIDE/REJECT kararlarında gerekçe zorunludur.'}
+                      </Form.Text>
+                    )}
+                  </Form.Group>
+
+                  <Form.Group className="mb-3">
+                    <Form.Label className="small fw-semibold">Hekim Notu (Opsiyonel)</Form.Label>
+                    <Form.Control
+                      as="textarea"
+                      rows={3}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      maxLength={1000}
+                      placeholder="Klinik gözlem veya takip notu..."
+                    />
+                  </Form.Group>
+
+                  <Button
+                    type="submit"
+                    variant={decisionType === 'REJECT' ? 'danger' : 'success'}
+                    className="w-100"
+                    disabled={submittingDecision}
+                  >
+                    {submittingDecision ? (
+                      <>
+                        <Spinner size="sm" className="me-2" /> Kaydediliyor...
+                      </>
+                    ) : (
+                      'Kararı Onayla ve Kaydet'
+                    )}
+                  </Button>
+                </Form>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
+};

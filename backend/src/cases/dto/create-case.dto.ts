@@ -1,0 +1,53 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { Sex } from '@prisma/client';
+
+export class LabInputDto {
+  @IsString()
+  code!: string;
+
+  @Type(() => Number)
+  @IsNumber()
+  value!: number;
+}
+
+export class CreateCaseDto {
+  @IsOptional()
+  @IsString()
+  protocolNo?: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1900)
+  @Max(2026)
+  birthYear!: number;
+
+  @IsEnum(Sex)
+  sex!: Sex;
+
+  @IsOptional()
+  @IsString()
+  phoneMasked?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => LabInputDto)
+  labs!: LabInputDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  autoPredict?: boolean;
+}
