@@ -177,7 +177,7 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
       <Modal.Header closeButton>
         <Modal.Title>Yeni Sentetik Vaka Ekle</Modal.Title>
       </Modal.Header>
-      <Form onSubmit={handleSubmit}>
+      <Form onSubmit={handleSubmit} className="d-flex flex-column overflow-hidden" style={{ minHeight: 0 }}>
         <Modal.Body>
           {error && <Alert variant="danger">{error}</Alert>}
 
