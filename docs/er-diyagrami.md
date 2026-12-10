@@ -133,7 +133,7 @@ erDiagram
         uuid decision_id FK,UK
         uuid patient_id FK
         enum channel "SMS_SIMULATED"
-        enum template "REFERRAL | NORMAL_RESULT"
+        enum template "REFERRAL | NORMAL_RESULT | NO_REFERRAL_REVIEWED"
         string message
     }
     AUDIT_LOGS {
@@ -167,7 +167,7 @@ erDiagram
 
 ## Tasarım Kararları
 
-1. **"Sevk gerekmiyor" ayrı bir karar türü değil, bir uzmanlık sınıfıdır** (`specialties.is_referral = false`). Böylece model çıktısı ve hekim kararı tek yapıda tutulur; bildirim şablonu (`REFERRAL` / `NORMAL_RESULT`) seçilen sınıftan belirlenir.
+1. **"Sevk gerekmiyor" ayrı bir karar türü değil, bir uzmanlık sınıfıdır** (`specialties.is_referral = false`). Böylece model çıktısı ve hekim kararı tek yapıda tutulur; bildirim şablonu seçilen sınıftan belirlenir: sevk varsa `REFERRAL`; sevk yoksa tüm tahliller normalse `NORMAL_RESULT`, en az bir anormal/kritik değer varsa `NO_REFERRAL_REVIEWED` ("normal" ifadesi içermeyen nötr mesaj).
 2. **Normal sonuç iki koşula bağlıdır** (Rapor §3): `predictions.all_normal_by_rule = true` **ve** Top-1 = `NO_REFERRAL` ile güven ≥ eşik. Biri sağlanmazsa `status = MANUAL_REVIEW`.
 3. **Gerekçe kodu (`reason`)**: OVERRIDE ve REJECT'te, ayrıca `MANUAL_REVIEW` vakada onayda zorunludur. Bu kontrol NestJS servis katmanında yapılır. Hekim reddi model hatası anlamına gelmeyebileceği için (Rapor §10) `SUSPECTED_MODEL_ERROR` ayrı bir koddur; yeniden eğitime yalnızca incelenmiş kayıtlar alınır.
 4. **Otomasyon yanılgısı izleme**: `time_to_decision_ms` ve karar türleri üzerinden hekim bazında onay/override oranı raporlanır (yönetici rolü).

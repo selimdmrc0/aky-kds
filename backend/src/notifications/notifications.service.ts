@@ -8,11 +8,24 @@ export class NotificationsService {
 
   /**
    * Rapor §3: SMS içeriğinde tanı veya tahlil bilgisi YER ALMAZ.
+   * Sevk gerekmeyen vakada "değer saptanmamıştır" ifadesi yalnızca tüm
+   * tahliller referans aralığındaysa kullanılır; aksi halde hastaya yanlış
+   * güvence vermeyen nötr bir mesaj gönderilir.
    */
-  static buildNeutralSmsMessage(specialty: { isReferral: boolean; nameTr: string }): {
+  static buildNeutralSmsMessage(
+    specialty: { isReferral: boolean; nameTr: string },
+    hasAbnormalResult: boolean,
+  ): {
     template: NotificationTemplate;
     message: string;
   } {
+    if (!specialty.isReferral && hasAbnormalResult) {
+      return {
+        template: NotificationTemplate.NO_REFERRAL_REVIEWED,
+        message:
+          'Tahlil sonuçlarınız hekiminiz tarafından değerlendirilmiştir. Şu an için bir bölüme yönlendirme gerekmemektedir. Şikayetleriniz sürerse hekiminize başvurunuz.',
+      };
+    }
     if (!specialty.isReferral) {
       return {
         template: NotificationTemplate.NORMAL_RESULT,
@@ -32,11 +45,15 @@ export class NotificationsService {
       decisionId: string;
       patientId: string;
       specialty: { isReferral: boolean; nameTr: string };
+      hasAbnormalResult: boolean;
       actorId: string;
       ipAddress?: string | null;
     },
   ) {
-    const { template, message } = NotificationsService.buildNeutralSmsMessage(params.specialty);
+    const { template, message } = NotificationsService.buildNeutralSmsMessage(
+      params.specialty,
+      params.hasAbnormalResult,
+    );
     const notification = await tx.notification.create({
       data: {
         decisionId: params.decisionId,

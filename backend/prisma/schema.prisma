@@ -76,7 +76,8 @@ enum NotificationChannel {
 
 enum NotificationTemplate {
   REFERRAL // "Hekiminizin önerisiyle [Poliklinik] için randevu almanız önerilir."
-  NORMAL_RESULT // "Tahlil sonuçlarınızda referans aralığı dışında değer saptanmamıştır..."
+  NORMAL_RESULT // "Tahlil sonuçlarınızda referans aralığı dışında değer saptanmamıştır..." (yalnızca tüm değerler normalse)
+  NO_REFERRAL_REVIEWED // "Tahlil sonuçlarınız hekiminiz tarafından değerlendirilmiştir..." (sevk yok ama anormal değer var)
 }
 
 // ─────────────────────────────────────────────────────────────

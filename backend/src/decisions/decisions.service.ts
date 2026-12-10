@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CaseStatus, DecisionType, PredictionStatus } from '@prisma/client';
+import { CaseStatus, DecisionType, PredictionStatus, ResultFlag } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -28,6 +28,7 @@ export class DecisionsService {
       where: { id: caseId },
       include: {
         patient: true,
+        results: { select: { flag: true } },
         prediction: { include: { items: true } },
         decision: true,
       },
@@ -132,6 +133,7 @@ export class DecisionsService {
           decisionId: decision.id,
           patientId: labCase.patientId,
           specialty: selectedSpecialty,
+          hasAbnormalResult: labCase.results.some((r) => r.flag !== ResultFlag.NORMAL),
           actorId: physicianId,
           ipAddress,
         });
