@@ -71,6 +71,11 @@ export class DecisionsService {
       if (!dto.reason) {
         throw new BadRequestException('OVERRIDE kararında gerekçe kodu zorunludur.');
       }
+      if (labCase.prediction.items.some((it) => it.specialtyId === dto.selectedSpecialtyId)) {
+        throw new BadRequestException(
+          'Seçilen bölüm modelin Top-3 önerisi içinde; OVERRIDE yerine APPROVE kullanın.',
+        );
+      }
       selectedSpecialtyId = dto.selectedSpecialtyId;
     } else if (dto.type === DecisionType.REJECT) {
       if (dto.selectedSpecialtyId != null) {

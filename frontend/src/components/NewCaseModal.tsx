@@ -87,7 +87,7 @@ const PRESET_TEMPLATES: PresetTemplate[] = [
 interface NewCaseModalProps {
   show: boolean;
   onHide: () => void;
-  onCreated: (caseId: string) => void;
+  onCreated: (caseId: string, predictionError?: string | null) => void;
 }
 
 export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCreated }) => {
@@ -136,9 +136,16 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
 
     const parsedLabs: { code: string; value: number }[] = [];
     for (const r of rows) {
-      const val = Number(r.value);
-      if (!r.code || Number.isNaN(val)) {
-        setError(`Geçersiz tahlil satırı: ${r.code || '(boş)'}`);
+      // Not: Number('') === 0 olduğundan boş değer ayrıca kontrol edilir;
+      // aksi halde boş bırakılan satır "0" olarak kaydedilirdi.
+      const raw = r.value.trim().replace(',', '.');
+      const val = Number(raw);
+      if (!r.code || raw === '' || !Number.isFinite(val)) {
+        setError(`Tahlil değeri boş veya geçersiz: ${r.code || '(boş)'}. Değeri girin ya da satırı silin.`);
+        return;
+      }
+      if (val < 0) {
+        setError(`Tahlil değeri negatif olamaz: ${r.code}`);
         return;
       }
       parsedLabs.push({ code: r.code, value: val });
@@ -157,7 +164,7 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
         labs: parsedLabs,
         autoPredict: true,
       });
-      onCreated(created.id);
+      onCreated(created.id, created.predictionError);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Vaka oluşturulamadı.');
     } finally {
@@ -198,11 +205,16 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
                 <Form.Control
                   type="number"
                   min={1910}
-                  max={2025}
+                  max={new Date().getFullYear()}
                   value={birthYear}
                   onChange={(e) => setBirthYear(Number(e.target.value))}
                   required
                 />
+                {new Date().getFullYear() - birthYear < 20 && (
+                  <Form.Text className="text-warning-emphasis">
+                    20 yaş altı: model bu yaş grubu için eğitilmedi, öneri yalnızca uyarıyla gösterilir.
+                  </Form.Text>
+                )}
               </Form.Group>
             </Col>
             <Col md={4}>

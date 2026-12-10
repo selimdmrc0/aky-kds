@@ -173,6 +173,14 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .send({ type: DecisionType.OVERRIDE, selectedSpecialtyId: nephId })
       .expect(400);
 
+    // Top-3 içindeki bir bölüme OVERRIDE -> 400 (APPROVE kullanılmalı)
+    const top1SpecId: number = createRes.body.prediction.items[0].specialtyId;
+    await request(app.getHttpServer())
+      .post(`/api/cases/${createRes.body.id}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ type: DecisionType.OVERRIDE, selectedSpecialtyId: top1SpecId, reason: DecisionReason.OTHER })
+      .expect(400);
+
     await request(app.getHttpServer())
       .post(`/api/cases/${createRes.body.id}/decision`)
       .set('Authorization', `Bearer ${physicianToken}`)

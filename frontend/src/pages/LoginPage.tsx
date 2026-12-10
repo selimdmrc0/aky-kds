@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ApiError } from '../api/client';
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, sessionExpired } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('hekim@akykds.local');
@@ -44,6 +44,9 @@ export const LoginPage: React.FC = () => {
                 Anormal Kan Tahlili Sonuçları İçin Klinik Karar Destek Sistemi
               </p>
 
+              {sessionExpired && !error && (
+                <Alert variant="warning">Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.</Alert>
+              )}
               {error && <Alert variant="danger">{error}</Alert>}
 
               <Form onSubmit={handleSubmit}>

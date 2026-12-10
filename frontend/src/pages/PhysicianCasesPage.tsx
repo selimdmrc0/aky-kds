@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Card, Col, Container, Form, Row, Spinner, Table } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
@@ -26,25 +26,43 @@ export const PhysicianCasesPage: React.FC = () => {
   const [predictingId, setPredictingId] = useState<string | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
 
+  // Arama kutusu her tuşta istek atmasın: yazmayı bıraktıktan 300 ms sonra ara.
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const abortRef = useRef<AbortController | null>(null);
+
   const loadCases = useCallback(async () => {
+    // Önceki istek hâlâ sürüyorsa iptal et; geç gelen eski yanıt yeni sonucu ezmesin.
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getCases({
-        status: statusFilter || undefined,
-        predictionStatus: predFilter || undefined,
-        search: search.trim() || undefined,
-      });
+      const data = await api.getCases(
+        {
+          status: statusFilter || undefined,
+          predictionStatus: predFilter || undefined,
+          search: debouncedSearch || undefined,
+        },
+        controller.signal,
+      );
       setCases(data);
     } catch (err) {
+      if (controller.signal.aborted) return;
       setError(err instanceof ApiError ? err.message : 'Vakalar yüklenemedi.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [statusFilter, predFilter, search]);
+  }, [statusFilter, predFilter, debouncedSearch]);
 
   useEffect(() => {
     void loadCases();
+    return () => abortRef.current?.abort();
   }, [loadCases]);
 
   const handlePredict = async (caseId: string) => {
@@ -247,9 +265,9 @@ export const PhysicianCasesPage: React.FC = () => {
       <NewCaseModal
         show={showNewModal}
         onHide={() => setShowNewModal(false)}
-        onCreated={(id) => {
+        onCreated={(id, predictionError) => {
           setShowNewModal(false);
-          navigate(`/hekim/vaka/${id}`);
+          navigate(`/hekim/vaka/${id}`, { state: { predictionError: predictionError ?? null } });
         }}
       />
     </Container>
