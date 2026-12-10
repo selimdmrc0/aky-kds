@@ -9,6 +9,7 @@ import {
   DecisionType,
   LabTest,
   LoginResponse,
+  PhysicianRef,
   Sex,
   Specialty,
 } from '../types/api';
@@ -146,6 +147,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  reassignCase: (id: string, physicianId: string) =>
+    request<CaseDetailDto>(`/cases/${id}/assignment`, {
+      method: 'PATCH',
+      body: JSON.stringify({ physicianId }),
+    }),
+
+  getPhysicians: () => request<PhysicianRef[]>('/admin/physicians'),
 
   getAdminStats: () => request<AdminStatsDto>('/admin/stats'),
 

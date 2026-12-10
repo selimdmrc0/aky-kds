@@ -16,6 +16,11 @@ export class AdminController {
     return this.admin.getStats();
   }
 
+  @Get('physicians')
+  physicians() {
+    return this.admin.listActivePhysicians();
+  }
+
   @Get('audit-logs')
   auditLogs(@Query('limit') limit?: string, @Query('action') action?: string) {
     return this.admin.listAuditLogs(limit ? Number(limit) : 100, action);

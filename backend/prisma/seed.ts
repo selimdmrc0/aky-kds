@@ -279,7 +279,7 @@ async function main() {
     update: {},
     create: { email: 'hekim@akykds.local', passwordHash: physHash, fullName: 'Dr. Ayşe Yılmaz', role: Role.PHYSICIAN },
   });
-  await prisma.user.upsert({
+  const drMehmet = await prisma.user.upsert({
     where: { email: 'hekim2@akykds.local' },
     update: {},
     create: { email: 'hekim2@akykds.local', passwordHash: physHash, fullName: 'Dr. Mehmet Demir', role: Role.PHYSICIAN },
@@ -292,7 +292,8 @@ async function main() {
 
   // 4) Sentetik Hastalar ve Vakalar
   const refYear = 2026;
-  for (const spec of SYNTHETIC_CASES) {
+  const physicianRotation = [drAyse.id, drMehmet.id];
+  for (const [caseIndex, spec] of SYNTHETIC_CASES.entries()) {
     const existingPatient = await prisma.patient.findUnique({ where: { protocolNo: spec.protocolNo } });
     if (existingPatient) continue;
 
@@ -331,6 +332,8 @@ async function main() {
         collectedAt: new Date(),
         ageAtCase,
         status: spec.preDecide ? CaseStatus.DECIDED : CaseStatus.PENDING_PREDICTION,
+        // Demo: vakalar iki hekime sırayla dağıtılır; önceden karar verilmiş vaka kararı veren hekime aittir.
+        assignedPhysicianId: spec.preDecide ? drAyse.id : physicianRotation[caseIndex % physicianRotation.length],
         results: { create: labResultsData },
       },
     });

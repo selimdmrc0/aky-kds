@@ -6,6 +6,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { CaseStatus, PredictionStatus, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { AuthUser } from '../auth/current-user.decorator';
+import { assertCaseAccess } from '../common/case-access.util';
 import { PrismaService } from '../prisma/prisma.service';
 
 interface FastApiPredictResponse {
@@ -39,7 +41,7 @@ export class PredictionsService {
     private readonly audit: AuditService,
   ) {}
 
-  async predictForCase(caseId: string, actorId?: string | null, ipAddress?: string | null) {
+  async predictForCase(caseId: string, actorId?: string | null, ipAddress?: string | null, user?: AuthUser) {
     const labCase = await this.prisma.labCase.findUnique({
       where: { id: caseId },
       include: {
@@ -49,6 +51,9 @@ export class PredictionsService {
     });
     if (!labCase) {
       throw new NotFoundException('Vaka bulunamadı.');
+    }
+    if (user) {
+      assertCaseAccess(user, labCase.assignedPhysicianId);
     }
 
     const baseUrl = this.config.get<string>('MODEL_SERVICE_URL', 'http://localhost:8000').replace(/\/$/, '');

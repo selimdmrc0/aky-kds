@@ -10,6 +10,7 @@ Veritabanı yalnızca **klinik akışı** (hekim paneli) saklar. Tahlil yükleme
 erDiagram
     USERS ||--o{ PHYSICIAN_DECISIONS : "verir"
     USERS ||--o{ AUDIT_LOGS : "işlem yapar"
+    USERS ||--o{ LAB_CASES : "atanır"
 
     PATIENTS ||--o{ LAB_CASES : "sahiptir"
     PATIENTS ||--o{ NOTIFICATIONS : "alır"
@@ -50,6 +51,7 @@ erDiagram
         uuid patient_id FK
         datetime collected_at
         int age_at_case
+        uuid assigned_physician_id FK "sorumlu hekim"
         enum status "PENDING_PREDICTION | AWAITING_DECISION | DECIDED"
     }
     LAB_TESTS {
@@ -154,7 +156,7 @@ erDiagram
 | --- | --- | --- |
 | `users` | Hekim ve yönetici hesapları, rol | §4 Güvenlik — JWT, rol bazlı yetki |
 | `patients` | Sentetik hasta; ad/TC tutulmaz | §5.4 Sentetik veri, §9 KVKK veri minimizasyonu |
-| `lab_cases` | Bir hastanın tek seferlik tahlil seti (vaka) | §3 adım 1; §6.1 başvuru anı / ilk 24 saat |
+| `lab_cases` | Bir hastanın tek seferlik tahlil seti (vaka). `assigned_physician_id`: vakayı açan hekim (yönetici açarsa en az bekleyen vakası olan hekim); hekim yalnızca kendi vakalarını görür ve karar verir, yönetici aktarabilir | §3 adım 1; §6.1 başvuru anı / ilk 24 saat |
 | `lab_tests`, `reference_ranges` | Tahlil kataloğu, cinsiyet/yaşa göre referans ve kritik aralık | §3 anomali vurgusu, §3.1 kritik değer uyarısı, LOINC notu |
 | `lab_results` | Tahlil değerleri ve `flag` (kural tabanlı kontrol) | §8 Objektif Veri Paneli |
 | `specialties` | Uzmanlık sınıfları (eşleme tablosuyla aynı kodlar) | §5.2, [etiket-esleme.md](etiket-esleme.md) |

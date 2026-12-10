@@ -1,10 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CaseStatus, DecisionType, PredictionStatus, ResultFlag } from '@prisma/client';
+import { CaseStatus, DecisionType, Prisma, PredictionStatus, ResultFlag } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -35,6 +36,9 @@ export class DecisionsService {
     });
     if (!labCase) {
       throw new NotFoundException('Vaka bulunamadı.');
+    }
+    if (labCase.assignedPhysicianId !== physicianId) {
+      throw new ForbiddenException('Bu vaka size atanmamış; yalnızca atanan hekim karar verebilir.');
     }
     if (labCase.decision) {
       throw new ConflictException('Bu vaka için hekim kararı zaten verilmiş.');
@@ -85,6 +89,36 @@ export class DecisionsService {
       selectedSpecialty = spec;
     }
 
+    try {
+      return await this.persistDecision(
+        caseId,
+        physicianId,
+        dto,
+        labCase,
+        selectedSpecialty,
+        selectedSpecialtyId,
+        selectedRank,
+        ipAddress,
+      );
+    } catch (err) {
+      // Aynı vakaya eşzamanlı ikinci karar (case_id unique) -> 409
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Bu vaka için hekim kararı zaten verilmiş.');
+      }
+      throw err;
+    }
+  }
+
+  private persistDecision(
+    caseId: string,
+    physicianId: string,
+    dto: CreateDecisionDto,
+    labCase: { patientId: string; results: { flag: ResultFlag }[] },
+    selectedSpecialty: { id: number; code: string; nameTr: string; isReferral: boolean } | null,
+    selectedSpecialtyId: number | null,
+    selectedRank: number | null,
+    ipAddress?: string | null,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const decision = await tx.physicianDecision.create({
         data: {

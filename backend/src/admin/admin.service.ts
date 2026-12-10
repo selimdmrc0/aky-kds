@@ -86,6 +86,14 @@ export class AdminService {
     };
   }
 
+  listActivePhysicians() {
+    return this.prisma.user.findMany({
+      where: { role: Role.PHYSICIAN, isActive: true },
+      orderBy: { fullName: 'asc' },
+      select: { id: true, fullName: true, email: true },
+    });
+  }
+
   listAuditLogs(limit?: number, action?: string) {
     return this.audit.listLogs(limit, action);
   }

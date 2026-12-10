@@ -100,6 +100,12 @@ export interface PredictionSummary {
   top1?: PredictionItemDto | null;
 }
 
+export interface PhysicianRef {
+  id: string;
+  fullName: string;
+  email?: string;
+}
+
 export interface CaseListItem {
   id: string;
   collectedAt: string;
@@ -107,6 +113,7 @@ export interface CaseListItem {
   status: CaseStatus;
   createdAt: string;
   patient: PatientSummary;
+  assignedPhysician: PhysicianRef | null;
   labCount: number;
   abnormalCount: number;
   criticalCount: number;
@@ -158,6 +165,7 @@ export interface CaseDetailDto {
   status: CaseStatus;
   createdAt: string;
   patient: PatientSummary;
+  assignedPhysician: PhysicianRef | null;
   results: CaseLabResultDto[];
   prediction: (PredictionSummary & {
     items: PredictionItemDto[];

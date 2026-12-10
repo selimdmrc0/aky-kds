@@ -15,6 +15,6 @@ export class PredictionsController {
 
   @Post(':id/predict')
   predict(@Param('id') id: string, @CurrentUser() user: AuthUser, @Req() req: Request) {
-    return this.predictions.predictForCase(id, user.id, req.ip);
+    return this.predictions.predictForCase(id, user.id, req.ip, user);
   }
 }
