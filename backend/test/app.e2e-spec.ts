@@ -9,6 +9,7 @@ describe('AKY-KDS Clinical API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let physicianToken: string;
+  let physician2Token: string;
   let adminToken: string;
   let originalFetch: typeof global.fetch;
 
@@ -58,6 +59,12 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .send({ email: 'hekim@akykds.local', password: 'Hekim123!' })
       .expect(201);
     physicianToken = physLogin.body.accessToken;
+
+    const phys2Login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: 'hekim2@akykds.local', password: 'Hekim123!' })
+      .expect(201);
+    physician2Token = phys2Login.body.accessToken;
 
     const adminLogin = await request(app.getHttpServer())
       .post('/api/auth/login')
@@ -176,6 +183,103 @@ describe('AKY-KDS Clinical API (e2e)', () => {
         timeToDecisionMs: 3800,
       })
       .expect(201);
+  });
+
+  it('assigns a case to its creator and hides it from other physicians', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: 1975, sex: Sex.MALE, labs: [{ code: 'hgb', value: 10.1 }] })
+      .expect(201);
+    const caseId: string = createRes.body.id;
+    const hekim1Id: string = createRes.body.assignedPhysician.id;
+    expect(createRes.body.assignedPhysician.fullName).toBe('Dr. Ayşe Yılmaz');
+
+    // Diğer hekim: listede göremez, detayına / tahminine / kararına erişemez (403)
+    const list2 = await request(app.getHttpServer())
+      .get('/api/cases')
+      .set('Authorization', `Bearer ${physician2Token}`)
+      .expect(200);
+    expect(list2.body.some((c: { id: string }) => c.id === caseId)).toBe(false);
+    for (const c of list2.body as Array<{ assignedPhysician: { id: string } | null }>) {
+      expect(c.assignedPhysician?.id).not.toBe(hekim1Id);
+    }
+    await request(app.getHttpServer())
+      .get(`/api/cases/${caseId}`)
+      .set('Authorization', `Bearer ${physician2Token}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(`/api/cases/${caseId}/predict`)
+      .set('Authorization', `Bearer ${physician2Token}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(`/api/cases/${caseId}/decision`)
+      .set('Authorization', `Bearer ${physician2Token}`)
+      .send({ type: DecisionType.REJECT, reason: DecisionReason.OTHER })
+      .expect(403);
+
+    // Yönetici tüm vakaları görür
+    const adminList = await request(app.getHttpServer())
+      .get('/api/cases')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(adminList.body.some((c: { id: string }) => c.id === caseId)).toBe(true);
+  });
+
+  it('lets admin reassign an open case; new physician can then decide, old one cannot', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: 1982, sex: Sex.FEMALE, labs: [{ code: 'hgb', value: 9.5 }] })
+      .expect(201);
+    const caseId: string = createRes.body.id;
+
+    const physicians = await request(app.getHttpServer())
+      .get('/api/admin/physicians')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const hekim2 = physicians.body.find((p: { email: string }) => p.email === 'hekim2@akykds.local');
+
+    // Hekim aktarım yapamaz
+    await request(app.getHttpServer())
+      .patch(`/api/cases/${caseId}/assignment`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ physicianId: hekim2.id })
+      .expect(403);
+
+    const reassignRes = await request(app.getHttpServer())
+      .patch(`/api/cases/${caseId}/assignment`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ physicianId: hekim2.id })
+      .expect(200);
+    expect(reassignRes.body.assignedPhysician.id).toBe(hekim2.id);
+
+    await request(app.getHttpServer())
+      .post(`/api/cases/${caseId}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ type: DecisionType.REJECT, reason: DecisionReason.OTHER })
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(`/api/cases/${caseId}/decision`)
+      .set('Authorization', `Bearer ${physician2Token}`)
+      .send({ type: DecisionType.REJECT, reason: DecisionReason.INSUFFICIENT_DATA })
+      .expect(201);
+
+    // Karar verilmiş vaka aktarılamaz
+    await request(app.getHttpServer())
+      .patch(`/api/cases/${caseId}/assignment`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ physicianId: hekim2.id })
+      .expect(409);
+  });
+
+  it('assigns admin-created cases to an active physician', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ birthYear: 1970, sex: Sex.MALE, labs: [{ code: 'hgb', value: 13.9 }], autoPredict: false })
+      .expect(201);
+    expect(['Dr. Ayşe Yılmaz', 'Dr. Mehmet Demir']).toContain(createRes.body.assignedPhysician.fullName);
   });
 
   it('blocks UPDATE and DELETE on audit_logs via PostgreSQL trigger', async () => {

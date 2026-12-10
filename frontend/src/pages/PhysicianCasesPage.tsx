@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Col, Container, Form, Row, Spinner, Table } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
 import { NewCaseModal } from '../components/NewCaseModal';
 import { CaseListItem } from '../types/api';
 import {
@@ -14,6 +15,8 @@ import {
 
 export const PhysicianCasesPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,9 +64,11 @@ export const PhysicianCasesPage: React.FC = () => {
     <Container className="py-4">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-          <h3 className="mb-0">Hekim Vaka Kuyruğu</h3>
+          <h3 className="mb-0">{isAdmin ? 'Tüm Vakalar' : 'Vaka Kuyruğum'}</h3>
           <div className="text-muted small">
-            Sentetik laboratuvar vakaları, model ön değerlendirmeleri ve hekim karar durumu
+            {isAdmin
+              ? 'Tüm hekimlere atanmış sentetik vakalar, model ön değerlendirmeleri ve karar durumu'
+              : 'Size atanmış sentetik vakalar, model ön değerlendirmeleri ve karar durumu'}
           </div>
         </div>
         <Button variant="primary" onClick={() => setShowNewModal(true)}>
@@ -128,6 +133,7 @@ export const PhysicianCasesPage: React.FC = () => {
                   <th>Tahlil Özeti</th>
                   <th>Durum</th>
                   <th>Model Önerisi (Top-1)</th>
+                  {isAdmin && <th>Atanan Hekim</th>}
                   <th>Hekim Kararı</th>
                   <th className="text-end">İşlem</th>
                 </tr>
@@ -196,6 +202,11 @@ export const PhysicianCasesPage: React.FC = () => {
                         <span className="text-muted small">Henüz tahmin yok</span>
                       )}
                     </td>
+                    {isAdmin && (
+                      <td className="small">
+                        {c.assignedPhysician?.fullName ?? <span className="text-danger">Atanmamış</span>}
+                      </td>
+                    )}
                     <td>
                       {c.decision ? (
                         <div className="small">

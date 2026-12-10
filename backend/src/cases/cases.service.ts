@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CaseStatus, PredictionStatus, ResultFlag } from '@prisma/client';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { CaseStatus, PredictionStatus, ResultFlag, Role } from '@prisma/client';
+import { AuthUser } from '../auth/current-user.decorator';
+import { assertCaseAccess } from '../common/case-access.util';
 import { AuditService } from '../audit/audit.service';
 import { computeEgfrCkdEpi2021, evaluateLabFlag, pickReferenceRange } from '../common/reference.util';
 import { PredictionsService } from '../predictions/predictions.service';
@@ -14,9 +16,14 @@ export class CasesService {
     private readonly audit: AuditService,
   ) {}
 
-  async listCases(filters: { status?: CaseStatus; predictionStatus?: PredictionStatus; search?: string }) {
+  async listCases(
+    filters: { status?: CaseStatus; predictionStatus?: PredictionStatus; search?: string },
+    user: AuthUser,
+  ) {
     const cases = await this.prisma.labCase.findMany({
       where: {
+        // Hekim yalnızca kendisine atanan vakaları görür; yönetici hepsini.
+        assignedPhysicianId: user.role === Role.ADMIN ? undefined : user.id,
         status: filters.status || undefined,
         prediction: filters.predictionStatus ? { status: filters.predictionStatus } : undefined,
         patient: filters.search
@@ -26,6 +33,7 @@ export class CasesService {
       orderBy: [{ createdAt: 'desc' }],
       include: {
         patient: true,
+        assignedPhysician: { select: { id: true, fullName: true } },
         results: { select: { flag: true } },
         prediction: {
           include: {
@@ -53,6 +61,7 @@ export class CasesService {
         status: c.status,
         createdAt: c.createdAt,
         patient: c.patient,
+        assignedPhysician: c.assignedPhysician,
         labCount: c.results.length,
         abnormalCount,
         criticalCount,
@@ -74,11 +83,12 @@ export class CasesService {
     });
   }
 
-  async getCaseDetail(id: string) {
+  async getCaseDetail(id: string, user?: AuthUser) {
     const labCase = await this.prisma.labCase.findUnique({
       where: { id },
       include: {
         patient: true,
+        assignedPhysician: { select: { id: true, fullName: true, email: true } },
         results: {
           include: {
             labTest: { include: { referenceRanges: true } },
@@ -102,6 +112,9 @@ export class CasesService {
     });
     if (!labCase) {
       throw new NotFoundException('Vaka bulunamadı.');
+    }
+    if (user) {
+      assertCaseAccess(user, labCase.assignedPhysicianId);
     }
 
     const enrichedResults = labCase.results.map((r) => {
@@ -135,7 +148,60 @@ export class CasesService {
     };
   }
 
-  async createSyntheticCase(dto: CreateCaseDto, actorId: string, ipAddress?: string | null) {
+  /**
+   * Vakayı açan hekime atar. Yönetici açarsa, bekleyen (karar verilmemiş)
+   * vakası en az olan aktif hekime atanır.
+   */
+  private async pickAssignee(actor: AuthUser): Promise<string | null> {
+    if (actor.role === Role.PHYSICIAN) return actor.id;
+    const physicians = await this.prisma.user.findMany({
+      where: { role: Role.PHYSICIAN, isActive: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        _count: { select: { assignedCases: { where: { status: { not: CaseStatus.DECIDED } } } } },
+      },
+    });
+    if (physicians.length === 0) return null;
+    physicians.sort((a, b) => a._count.assignedCases - b._count.assignedCases);
+    return physicians[0].id;
+  }
+
+  async reassignCase(caseId: string, physicianId: string, actorId: string, ipAddress?: string | null) {
+    const labCase = await this.prisma.labCase.findUnique({ where: { id: caseId } });
+    if (!labCase) {
+      throw new NotFoundException('Vaka bulunamadı.');
+    }
+    if (labCase.status === CaseStatus.DECIDED) {
+      throw new ConflictException('Karar verilmiş vaka başka hekime aktarılamaz.');
+    }
+    const physician = await this.prisma.user.findUnique({ where: { id: physicianId } });
+    if (!physician || physician.role !== Role.PHYSICIAN || !physician.isActive) {
+      throw new BadRequestException('Vaka yalnızca aktif bir hekime atanabilir.');
+    }
+    if (labCase.assignedPhysicianId === physicianId) {
+      return this.getCaseDetail(caseId);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.labCase.update({ where: { id: caseId }, data: { assignedPhysicianId: physicianId } });
+      await this.audit.append(
+        {
+          actorId,
+          action: 'CASE_REASSIGNED',
+          entityType: 'LabCase',
+          entityId: caseId,
+          payload: { fromPhysicianId: labCase.assignedPhysicianId, toPhysicianId: physicianId },
+          ipAddress: ipAddress ?? null,
+        },
+        tx,
+      );
+    });
+    return this.getCaseDetail(caseId);
+  }
+
+  async createSyntheticCase(dto: CreateCaseDto, actor: AuthUser, ipAddress?: string | null) {
+    const actorId = actor.id;
     const allTests = await this.prisma.labTest.findMany({ include: { referenceRanges: true } });
     const testByCode = new Map(allTests.map((t) => [t.code, t]));
 
@@ -169,6 +235,8 @@ export class CasesService {
       dto.protocolNo?.trim() ||
       `AKY-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}-${Date.now().toString().slice(-3)}`;
 
+    const assignedPhysicianId = await this.pickAssignee(actor);
+
     const createdCase = await this.prisma.$transaction(async (tx) => {
       const patient = await tx.patient.create({
         data: {
@@ -197,6 +265,7 @@ export class CasesService {
           collectedAt: new Date(),
           ageAtCase,
           status: CaseStatus.PENDING_PREDICTION,
+          assignedPhysicianId,
           results: { create: resultsData },
         },
       });
@@ -207,7 +276,7 @@ export class CasesService {
           action: 'CASE_CREATED',
           entityType: 'LabCase',
           entityId: labCase.id,
-          payload: { protocolNo, labCount: resultsData.length },
+          payload: { protocolNo, labCount: resultsData.length, assignedPhysicianId },
           ipAddress: ipAddress ?? null,
         },
         tx,

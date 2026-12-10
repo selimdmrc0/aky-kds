@@ -15,7 +15,7 @@ import {
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { CaseDetailDto, DecisionReason, DecisionType, Specialty } from '../types/api';
+import { CaseDetailDto, DecisionReason, DecisionType, PhysicianRef, Specialty } from '../types/api';
 import {
   CASE_STATUS_LABEL,
   DECISION_REASON_LABEL,
@@ -46,6 +46,41 @@ export const CaseDetailPage: React.FC = () => {
   const [selectedSpecialtyId, setSelectedSpecialtyId] = useState<number | ''>('');
   const [reason, setReason] = useState<DecisionReason | ''>('');
   const [note, setNote] = useState('');
+
+  const isAdmin = user?.role === 'ADMIN';
+  const [physicians, setPhysicians] = useState<PhysicianRef[]>([]);
+  const [reassignTo, setReassignTo] = useState('');
+  const [reassigning, setReassigning] = useState(false);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    api
+      .getPhysicians()
+      .then(setPhysicians)
+      .catch(() => {
+        /* aktarım listesi yüklenemezse yalnızca aktarım kontrolü boş kalır */
+      });
+  }, [isAdmin]);
+
+  useEffect(() => {
+    setReassignTo(detail?.assignedPhysician?.id ?? '');
+  }, [detail?.assignedPhysician?.id]);
+
+  const handleReassign = async () => {
+    if (!id || !reassignTo) return;
+    setReassigning(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const updated = await api.reassignCase(id, reassignTo);
+      setDetail(updated);
+      setSuccessMsg(`Vaka ${updated.assignedPhysician?.fullName ?? 'seçilen hekime'} adlı hekime aktarıldı.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Vaka aktarılamadı.');
+    } finally {
+      setReassigning(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     if (!id) return;
@@ -186,7 +221,34 @@ export const CaseDetailPage: React.FC = () => {
         <div className="text-muted small">
           Yaş: <strong>{detail.ageAtCase}</strong> · Cinsiyet:{' '}
           <strong>{SEX_LABEL[detail.patient.sex]}</strong> · İletişim:{' '}
-          <strong>{detail.patient.phoneMasked ?? '-'}</strong>
+          <strong>{detail.patient.phoneMasked ?? '-'}</strong> · Atanan hekim:{' '}
+          <strong>{detail.assignedPhysician?.fullName ?? 'Atanmamış'}</strong>
+          {isAdmin && detail.status !== 'DECIDED' && physicians.length > 0 && (
+            <div className="d-flex gap-2 mt-2 justify-content-end">
+              <Form.Select
+                size="sm"
+                style={{ maxWidth: 220 }}
+                value={reassignTo}
+                onChange={(e) => setReassignTo(e.target.value)}
+                aria-label="Vakayı aktarılacak hekim"
+              >
+                {!detail.assignedPhysician && <option value="">Hekim seçin...</option>}
+                {physicians.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.fullName}
+                  </option>
+                ))}
+              </Form.Select>
+              <Button
+                size="sm"
+                variant="outline-primary"
+                disabled={reassigning || !reassignTo || reassignTo === detail.assignedPhysician?.id}
+                onClick={() => void handleReassign()}
+              >
+                {reassigning ? <Spinner size="sm" /> : 'Hekime Aktar'}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 

@@ -76,7 +76,8 @@ enum NotificationChannel {
 
 enum NotificationTemplate {
   REFERRAL // "Hekiminizin önerisiyle [Poliklinik] için randevu almanız önerilir."
-  NORMAL_RESULT // "Tahlil sonuçlarınızda referans aralığı dışında değer saptanmamıştır..."
+  NORMAL_RESULT // "Tahlil sonuçlarınızda referans aralığı dışında değer saptanmamıştır..." (yalnızca tüm değerler normalse)
+  NO_REFERRAL_REVIEWED // "Tahlil sonuçlarınız hekiminiz tarafından değerlendirilmiştir..." (sevk yok ama anormal değer var)
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -92,8 +93,9 @@ model User {
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at")
 
-  decisions PhysicianDecision[]
-  auditLogs AuditLog[]
+  decisions     PhysicianDecision[]
+  auditLogs     AuditLog[]
+  assignedCases LabCase[]           @relation("AssignedCases")
 
   @@map("users")
 }
@@ -175,20 +177,25 @@ model Patient {
 /// Vaka = bir hastanın tek seferde gelen tahlil seti (başvuru anı / ilk 24 saat).
 /// Tahmin, karar ve bildirim bu vakaya bağlanır.
 model LabCase {
-  id          String     @id @default(uuid())
-  patientId   String     @map("patient_id")
-  collectedAt DateTime   @map("collected_at")
-  ageAtCase   Int        @map("age_at_case")
-  status      CaseStatus @default(PENDING_PREDICTION)
-  createdAt   DateTime   @default(now()) @map("created_at")
+  id                  String     @id @default(uuid())
+  patientId           String     @map("patient_id")
+  collectedAt         DateTime   @map("collected_at")
+  ageAtCase           Int        @map("age_at_case")
+  status              CaseStatus @default(PENDING_PREDICTION)
+  /// Vakadan sorumlu hekim. Vakayı açan hekime atanır (yönetici açarsa en az
+  /// bekleyen vakası olan hekime). Kararı yalnızca bu hekim verebilir.
+  assignedPhysicianId String?    @map("assigned_physician_id")
+  createdAt           DateTime   @default(now()) @map("created_at")
 
-  patient    Patient            @relation(fields: [patientId], references: [id])
-  results    LabResult[]
-  prediction Prediction?
-  decision   PhysicianDecision?
+  patient           Patient            @relation(fields: [patientId], references: [id])
+  assignedPhysician User?              @relation("AssignedCases", fields: [assignedPhysicianId], references: [id])
+  results           LabResult[]
+  prediction        Prediction?
+  decision          PhysicianDecision?
 
   @@index([patientId])
   @@index([status])
+  @@index([assignedPhysicianId])
   @@map("lab_cases")
 }
 

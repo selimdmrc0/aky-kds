@@ -10,6 +10,7 @@ Veritabanı yalnızca **klinik akışı** (hekim paneli) saklar. Tahlil yükleme
 erDiagram
     USERS ||--o{ PHYSICIAN_DECISIONS : "verir"
     USERS ||--o{ AUDIT_LOGS : "işlem yapar"
+    USERS ||--o{ LAB_CASES : "atanır"
 
     PATIENTS ||--o{ LAB_CASES : "sahiptir"
     PATIENTS ||--o{ NOTIFICATIONS : "alır"
@@ -50,6 +51,7 @@ erDiagram
         uuid patient_id FK
         datetime collected_at
         int age_at_case
+        uuid assigned_physician_id FK "sorumlu hekim"
         enum status "PENDING_PREDICTION | AWAITING_DECISION | DECIDED"
     }
     LAB_TESTS {
@@ -133,7 +135,7 @@ erDiagram
         uuid decision_id FK,UK
         uuid patient_id FK
         enum channel "SMS_SIMULATED"
-        enum template "REFERRAL | NORMAL_RESULT"
+        enum template "REFERRAL | NORMAL_RESULT | NO_REFERRAL_REVIEWED"
         string message
     }
     AUDIT_LOGS {
@@ -154,7 +156,7 @@ erDiagram
 | --- | --- | --- |
 | `users` | Hekim ve yönetici hesapları, rol | §4 Güvenlik — JWT, rol bazlı yetki |
 | `patients` | Sentetik hasta; ad/TC tutulmaz | §5.4 Sentetik veri, §9 KVKK veri minimizasyonu |
-| `lab_cases` | Bir hastanın tek seferlik tahlil seti (vaka) | §3 adım 1; §6.1 başvuru anı / ilk 24 saat |
+| `lab_cases` | Bir hastanın tek seferlik tahlil seti (vaka). `assigned_physician_id`: vakayı açan hekim (yönetici açarsa en az bekleyen vakası olan hekim); hekim yalnızca kendi vakalarını görür ve karar verir, yönetici aktarabilir | §3 adım 1; §6.1 başvuru anı / ilk 24 saat |
 | `lab_tests`, `reference_ranges` | Tahlil kataloğu, cinsiyet/yaşa göre referans ve kritik aralık | §3 anomali vurgusu, §3.1 kritik değer uyarısı, LOINC notu |
 | `lab_results` | Tahlil değerleri ve `flag` (kural tabanlı kontrol) | §8 Objektif Veri Paneli |
 | `specialties` | Uzmanlık sınıfları (eşleme tablosuyla aynı kodlar) | §5.2, [etiket-esleme.md](etiket-esleme.md) |
@@ -167,7 +169,7 @@ erDiagram
 
 ## Tasarım Kararları
 
-1. **"Sevk gerekmiyor" ayrı bir karar türü değil, bir uzmanlık sınıfıdır** (`specialties.is_referral = false`). Böylece model çıktısı ve hekim kararı tek yapıda tutulur; bildirim şablonu (`REFERRAL` / `NORMAL_RESULT`) seçilen sınıftan belirlenir.
+1. **"Sevk gerekmiyor" ayrı bir karar türü değil, bir uzmanlık sınıfıdır** (`specialties.is_referral = false`). Böylece model çıktısı ve hekim kararı tek yapıda tutulur; bildirim şablonu seçilen sınıftan belirlenir: sevk varsa `REFERRAL`; sevk yoksa tüm tahliller normalse `NORMAL_RESULT`, en az bir anormal/kritik değer varsa `NO_REFERRAL_REVIEWED` ("normal" ifadesi içermeyen nötr mesaj).
 2. **Normal sonuç iki koşula bağlıdır** (Rapor §3): `predictions.all_normal_by_rule = true` **ve** Top-1 = `NO_REFERRAL` ile güven ≥ eşik. Biri sağlanmazsa `status = MANUAL_REVIEW`.
 3. **Gerekçe kodu (`reason`)**: OVERRIDE ve REJECT'te, ayrıca `MANUAL_REVIEW` vakada onayda zorunludur. Bu kontrol NestJS servis katmanında yapılır. Hekim reddi model hatası anlamına gelmeyebileceği için (Rapor §10) `SUSPECTED_MODEL_ERROR` ayrı bir koddur; yeniden eğitime yalnızca incelenmiş kayıtlar alınır.
 4. **Otomasyon yanılgısı izleme**: `time_to_decision_ms` ve karar türleri üzerinden hekim bazında onay/override oranı raporlanır (yönetici rolü).
