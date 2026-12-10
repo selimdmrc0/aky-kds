@@ -282,6 +282,80 @@ describe('AKY-KDS Clinical API (e2e)', () => {
     expect(['Dr. Ayşe Yılmaz', 'Dr. Mehmet Demir']).toContain(createRes.body.assignedPhysician.fullName);
   });
 
+  it('returns 400/409 instead of 500 for invalid input', async () => {
+    const server = app.getHttpServer();
+    await request(server).get('/api/cases?status=FOO').set('Authorization', `Bearer ${physicianToken}`).expect(400);
+    await request(server)
+      .get('/api/admin/audit-logs?limit=abc')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(400);
+    await request(server).get('/api/cases/not-a-uuid').set('Authorization', `Bearer ${physicianToken}`).expect(400);
+
+    const protocolNo = `E2E-DUP-${Date.now()}`;
+    const body = { protocolNo, birthYear: 1980, sex: Sex.MALE, labs: [{ code: 'hgb', value: 13 }], autoPredict: false };
+    await request(server).post('/api/cases').set('Authorization', `Bearer ${physicianToken}`).send(body).expect(201);
+    await request(server).post('/api/cases').set('Authorization', `Bearer ${physicianToken}`).send(body).expect(409);
+
+    await request(server)
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: 1980, sex: Sex.MALE, labs: [{ code: 'hgb', value: -1 }], autoPredict: false })
+      .expect(400);
+    await request(server)
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: new Date().getFullYear() + 1, sex: Sex.MALE, labs: [{ code: 'hgb', value: 13 }], autoPredict: false })
+      .expect(400);
+  });
+
+  it('blocks re-prediction on a decided case', async () => {
+    const server = app.getHttpServer();
+    const createRes = await request(server)
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: 1985, sex: Sex.FEMALE, labs: [{ code: 'hgb', value: 9.1 }] })
+      .expect(201);
+    await request(server)
+      .post(`/api/cases/${createRes.body.id}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ type: DecisionType.REJECT, reason: DecisionReason.INSUFFICIENT_DATA })
+      .expect(201);
+    await request(server)
+      .post(`/api/cases/${createRes.body.id}/predict`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .expect(409);
+  });
+
+  it('keeps the audit hash chain valid under concurrent writes', async () => {
+    const server = app.getHttpServer();
+    await Promise.all(
+      Array.from({ length: 15 }, () =>
+        request(server)
+          .post('/api/cases')
+          .set('Authorization', `Bearer ${physicianToken}`)
+          .send({ birthYear: 1979, sex: Sex.MALE, labs: [{ code: 'hgb', value: 12 }], autoPredict: false })
+          .expect(201),
+      ),
+    );
+    const verifyRes = await request(server)
+      .get('/api/admin/audit-logs/verify')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(verifyRes.body.valid).toBe(true);
+  });
+
+  it('rate-limits repeated login attempts', async () => {
+    const server = app.getHttpServer();
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const res = await request(server)
+        .post('/api/auth/login')
+        .send({ email: 'yok@akykds.local', password: 'yanlis-parola' });
+      statuses.push(res.status);
+    }
+    expect(statuses).toContain(429);
+  });
+
   it('blocks UPDATE and DELETE on audit_logs via PostgreSQL trigger', async () => {
     await expect(
       prisma.$executeRawUnsafe(`UPDATE audit_logs SET action = 'TAMPERED' WHERE id = (SELECT MIN(id) FROM audit_logs)`),

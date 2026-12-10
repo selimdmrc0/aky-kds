@@ -72,7 +72,9 @@ Docker ile veya yerel PostgreSQL 15+ ile çalıştırılabilir. Yerel PostgreSQL
 cd model
 python -m venv .venv
 .venv\Scripts\activate        # Windows
-pip install -r requirements.txt
+pip install -r requirements.txt   # yalnızca servis için: requirements-service.txt
+# Not: scikit-learn / xgboost / shap sürümleri modelle birebir aynı olmalı
+# (requirements-service.txt'de sabitli). Farklıysa servis başlamaz.
 
 # Model (`v2`) hazır değilse yeniden üretme:
 # python -m src.download && python -m src.build_dataset --version v2 && python -m src.split --version v2
@@ -85,7 +87,7 @@ uvicorn service.main:app --port 8000
 ```bash
 # Backend
 cd backend
-cp .env.example .env          # Yerel PG 5433 için DATABASE_URL portunu 5433 yapın
+cp .env.example .env          # Yerel PG 5433 için DATABASE_URL portunu 5433 yapın; JWT_SECRET zorunludur
 npm install
 npx prisma migrate dev
 npx prisma db seed

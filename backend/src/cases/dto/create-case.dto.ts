@@ -8,7 +8,6 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -20,6 +19,7 @@ export class LabInputDto {
 
   @Type(() => Number)
   @IsNumber()
+  @Min(0, { message: 'Tahlil değeri negatif olamaz.' })
   value!: number;
 }
 
@@ -31,8 +31,7 @@ export class CreateCaseDto {
   @Type(() => Number)
   @IsInt()
   @Min(1900)
-  @Max(2026)
-  birthYear!: number;
+  birthYear!: number; // üst sınır servis katmanında (yaş ≥ 0) kontrol edilir
 
   @IsEnum(Sex)
   sex!: Sex;

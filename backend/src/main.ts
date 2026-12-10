@@ -7,6 +7,14 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
+  const jwtSecret = config.get<string>('JWT_SECRET');
+  if (!jwtSecret) {
+    throw new Error('JWT_SECRET tanımlı değil. backend/.env dosyasına güçlü bir değer ekleyin.');
+  }
+  if (jwtSecret === 'degistir-bunu' || jwtSecret.length < 16) {
+    console.warn('UYARI: JWT_SECRET zayıf veya örnek değer. Yalnızca yerel geliştirme için uygundur.');
+  }
+
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.enableCors({

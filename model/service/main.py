@@ -21,7 +21,9 @@ from src.reference import REQUIRED_CORE, get_range
 from .predictor import InputValidationError, ModelPredictor
 from .schemas import FeatureInfo, HealthResponse, PredictRequest, PredictResponse, RangeBounds, SpecialtyInfo
 
-DEFAULT_ARTIFACT_DIR = ARTIFACTS / "xgb_v2" if (ARTIFACTS / "xgb_v2" / "model.joblib").exists() else ARTIFACTS / "xgb_v1"
+# Varsayılan model v2'dir. v2 yoksa servis eski modele sessizce geçmez, 503 döner;
+# başka bir modeli kullanmak için AKY_MODEL_DIR açıkça verilmelidir.
+DEFAULT_ARTIFACT_DIR = ARTIFACTS / "xgb_v2"
 ARTIFACT_DIR = Path(os.environ.get("AKY_MODEL_DIR", str(DEFAULT_ARTIFACT_DIR)))
 
 

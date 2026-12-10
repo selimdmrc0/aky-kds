@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { CaseStatus, PredictionStatus, ResultFlag, Role } from '@prisma/client';
+import { CaseStatus, PredictionStatus, Prisma, ResultFlag, Role } from '@prisma/client';
 import { AuthUser } from '../auth/current-user.decorator';
 import { assertCaseAccess } from '../common/case-access.util';
 import { AuditService } from '../audit/audit.service';
-import { computeEgfrCkdEpi2021, evaluateLabFlag, pickReferenceRange } from '../common/reference.util';
+import { computeEgfrCkdEpi2021, evaluateLabFlag, pickReferenceRange, RangeEntry } from '../common/reference.util';
 import { PredictionsService } from '../predictions/predictions.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCaseDto } from './dto/create-case.dto';
@@ -235,9 +235,59 @@ export class CasesService {
       dto.protocolNo?.trim() ||
       `AKY-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}-${Date.now().toString().slice(-3)}`;
 
+    if (dto.protocolNo?.trim()) {
+      const existing = await this.prisma.patient.findUnique({ where: { protocolNo } });
+      if (existing) {
+        throw new ConflictException(`Bu protokol numarası zaten kayıtlı: ${protocolNo}`);
+      }
+    }
+
     const assignedPhysicianId = await this.pickAssignee(actor);
 
-    const createdCase = await this.prisma.$transaction(async (tx) => {
+    let createdCase: { id: string };
+    try {
+      createdCase = await this.createCaseRecords(
+        dto,
+        protocolNo,
+        labValues,
+        testByCode,
+        ageAtCase,
+        assignedPhysicianId,
+        actorId,
+        ipAddress,
+      );
+    } catch (err) {
+      // Eşzamanlı aynı protokol no (patients.protocol_no unique) -> 409
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException(`Bu protokol numarası zaten kayıtlı: ${protocolNo}`);
+      }
+      throw err;
+    }
+
+    let predictionError: string | null = null;
+    if (dto.autoPredict !== false) {
+      try {
+        await this.predictions.predictForCase(createdCase.id, actorId, ipAddress);
+      } catch (err) {
+        predictionError = (err as Error).message;
+      }
+    }
+
+    const detail = await this.getCaseDetail(createdCase.id);
+    return { ...detail, predictionError };
+  }
+
+  private createCaseRecords(
+    dto: CreateCaseDto,
+    protocolNo: string,
+    labValues: Record<string, number>,
+    testByCode: Map<string, { id: number; unit: string; referenceRanges: RangeEntry[] }>,
+    ageAtCase: number,
+    assignedPhysicianId: string | null,
+    actorId: string,
+    ipAddress?: string | null,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
       const patient = await tx.patient.create({
         data: {
           protocolNo,
@@ -284,17 +334,5 @@ export class CasesService {
 
       return labCase;
     });
-
-    let predictionError: string | null = null;
-    if (dto.autoPredict !== false) {
-      try {
-        await this.predictions.predictForCase(createdCase.id, actorId, ipAddress);
-      } catch (err) {
-        predictionError = (err as Error).message;
-      }
-    }
-
-    const detail = await this.getCaseDetail(createdCase.id);
-    return { ...detail, predictionError };
   }
 }
