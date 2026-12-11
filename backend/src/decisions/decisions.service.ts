@@ -57,32 +57,32 @@ export class DecisionsService {
       }
       const matched = labCase.prediction.items.find((it) => it.specialtyId === dto.selectedSpecialtyId);
       if (!matched) {
-        throw new BadRequestException('Seçilen bölüm modelin Top-3 önerisi içinde değil; OVERRIDE kullanın.');
+        throw new BadRequestException('Seçilen bölüm modelin ilk 3 önerisi içinde değil; "Değiştir" kararını kullanın.');
       }
       if (labCase.prediction.status === PredictionStatus.MANUAL_REVIEW && !dto.reason) {
-        throw new BadRequestException('MANUAL_REVIEW durumundaki vakalarda onay için gerekçe kodu zorunludur.');
+        throw new BadRequestException('Manuel inceleme gerektiren vakada onay için gerekçe seçilmelidir.');
       }
       selectedSpecialtyId = matched.specialtyId;
       selectedRank = matched.rank;
     } else if (dto.type === DecisionType.OVERRIDE) {
       if (dto.selectedSpecialtyId == null) {
-        throw new BadRequestException('OVERRIDE için yönlendirilecek bölüm seçilmelidir.');
+        throw new BadRequestException('"Değiştir" kararında yönlendirilecek bölüm seçilmelidir.');
       }
       if (!dto.reason) {
-        throw new BadRequestException('OVERRIDE kararında gerekçe kodu zorunludur.');
+        throw new BadRequestException('"Değiştir" kararında gerekçe seçilmelidir.');
       }
       if (labCase.prediction.items.some((it) => it.specialtyId === dto.selectedSpecialtyId)) {
         throw new BadRequestException(
-          'Seçilen bölüm modelin Top-3 önerisi içinde; OVERRIDE yerine APPROVE kullanın.',
+          'Seçilen bölüm modelin ilk 3 önerisi içinde; "Değiştir" yerine "Onayla" kararını kullanın.',
         );
       }
       selectedSpecialtyId = dto.selectedSpecialtyId;
     } else if (dto.type === DecisionType.REJECT) {
       if (dto.selectedSpecialtyId != null) {
-        throw new BadRequestException('REJECT kararında bölüm seçilemez.');
+        throw new BadRequestException('"Reddet / Ek Veri İste" kararında bölüm seçilemez.');
       }
       if (!dto.reason) {
-        throw new BadRequestException('REJECT kararında gerekçe kodu zorunludur.');
+        throw new BadRequestException('"Reddet / Ek Veri İste" kararında gerekçe seçilmelidir.');
       }
     }
 

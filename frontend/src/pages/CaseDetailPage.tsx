@@ -628,8 +628,8 @@ export const CaseDetailPage: React.FC = () => {
                     {reasonRequired && (
                       <Form.Text className="text-warning-emphasis">
                         {isManualReview && decisionType === 'APPROVE'
-                          ? 'MANUAL_REVIEW vakasında onay için gerekçe zorunludur.'
-                          : 'OVERRIDE/REJECT kararlarında gerekçe zorunludur.'}
+                          ? 'Manuel inceleme gerektiren vakada onay için gerekçe seçilmelidir.'
+                          : '"Değiştir" ve "Reddet / Ek Veri İste" kararlarında gerekçe seçilmelidir.'}
                       </Form.Text>
                     )}
                   </Form.Group>
