@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -54,6 +55,10 @@ export class PredictionsService {
     }
     if (user) {
       assertCaseAccess(user, labCase.assignedPhysicianId);
+    }
+    if (labCase.status === CaseStatus.DECIDED) {
+      // Hekimin karar verirken gördüğü tahmin değişmemeli (izlenebilirlik).
+      throw new ConflictException('Karar verilmiş vakada yeniden tahmin üretilemez.');
     }
 
     const baseUrl = this.config.get<string>('MODEL_SERVICE_URL', 'http://localhost:8000').replace(/\/$/, '');

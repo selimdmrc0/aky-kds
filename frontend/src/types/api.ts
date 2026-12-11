@@ -11,7 +11,7 @@ export type DecisionReason =
   | 'SUSPECTED_MODEL_ERROR'
   | 'INSUFFICIENT_DATA'
   | 'OTHER';
-export type NotificationTemplate = 'REFERRAL' | 'NORMAL_RESULT' | 'NO_REFERRAL_REVIEWED';
+export type NotificationTemplate = 'REFERRAL' | 'NORMAL_RESULT' | 'NO_REFERRAL_REVIEWED' | 'REVIEW_REQUIRED';
 
 export interface AuthUser {
   id: string;
@@ -233,4 +233,11 @@ export interface AuditVerifyResultDto {
   valid: boolean;
   totalLogs: number;
   brokenAtId: string | null;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
 }

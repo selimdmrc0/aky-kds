@@ -61,7 +61,7 @@ Eksik tahliller gönderilmez; XGBoost eksik değeri kendisi yönetir. `crea` gö
       "feature": "hgb",
       "value": 9.8,
       "shap": 1.42,
-      "text": "Hemoglobin referans aralığının altında (9,8 g/dL; referans 12–16) ve bu değer Hematoloji önerisini en çok artıran özelliktir."
+      "text": "Hemoglobin referans aralığının altında (9,8 g/dL; referans 12–16). Bu değer Hematoloji önerisini en çok destekleyen etkendir."
     }
   ],
   "disclaimer": "SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.",

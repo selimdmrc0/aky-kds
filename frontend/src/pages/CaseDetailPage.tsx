@@ -12,7 +12,7 @@ import {
   Spinner,
   Table,
 } from 'react-bootstrap';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { CaseDetailDto, DecisionReason, DecisionType, PhysicianRef, Specialty } from '../types/api';
@@ -23,15 +23,23 @@ import {
   FLAG_BADGE,
   FLAG_LABEL,
   formatDateTime,
+  formatNumber,
   formatPct,
+  formatRange,
+  MODEL_FEATURE_LABEL,
+  NOTIFICATION_TEMPLATE_LABEL,
   PREDICTION_STATUS_LABEL,
   SEX_LABEL,
-  SPECIALTY_TR_BY_CODE,
+  WARNING_LABEL,
 } from '../utils/labels';
 
 export const CaseDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const location = useLocation();
+  // Vaka oluşturulurken model servisi hata verdiyse liste sayfası hatayı buraya taşır.
+  const creationPredictionError = (location.state as { predictionError?: string | null } | null)?.predictionError;
+  const [labNameByCode, setLabNameByCode] = useState<Record<string, string>>({});
   const openedAtRef = useRef<number>(Date.now());
 
   const [detail, setDetail] = useState<CaseDetailDto | null>(null);
@@ -87,9 +95,14 @@ export const CaseDetailPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [c, specs] = await Promise.all([api.getCaseDetail(id), api.getSpecialties()]);
+      const [c, specs, labTests] = await Promise.all([
+        api.getCaseDetail(id),
+        api.getSpecialties(),
+        api.getLabTests().catch(() => []),
+      ]);
       setDetail(c);
       setSpecialties(specs.filter((s) => s.isActive));
+      setLabNameByCode(Object.fromEntries(labTests.map((t) => [t.code, t.nameTr])));
       if (c.prediction?.items?.[0]) {
         setSelectedSpecialtyId(c.prediction.items[0].specialtyId);
       } else if (specs[0]) {
@@ -128,12 +141,21 @@ export const CaseDetailPage: React.FC = () => {
     decisionType === 'REJECT' ||
     (decisionType === 'APPROVE' && Boolean(isManualReview));
 
+  // OVERRIDE yalnızca Top-3 dışındaki bölümler içindir; Top-3'ten biri seçilecekse APPROVE kullanılır.
+  const top3SpecialtyIds = new Set((detail?.prediction?.items ?? []).map((it) => it.specialtyId));
+  const overrideOptions = specialties.filter((s) => !top3SpecialtyIds.has(s.id));
+
   const handleDecisionTypeChange = (nextType: DecisionType) => {
     setDecisionType(nextType);
     if (nextType === 'APPROVE' && detail?.prediction?.items?.[0]) {
       setSelectedSpecialtyId(detail.prediction.items[0].specialtyId);
+    } else if (nextType === 'OVERRIDE') {
+      setSelectedSpecialtyId(overrideOptions[0]?.id ?? '');
     }
   };
+
+  const specialtyNameByCode = Object.fromEntries(specialties.map((s) => [s.code, s.nameTr]));
+  const featureLabel = (code: string) => labNameByCode[code] ?? MODEL_FEATURE_LABEL[code] ?? code;
 
   const handleSubmitDecision = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,6 +216,10 @@ export const CaseDetailPage: React.FC = () => {
     pred && pred.explanations.length > 0
       ? Math.max(...pred.explanations.map((ex) => Math.abs(ex.shapValue)), 0.01)
       : 1;
+  // Kural katmanı tüm çekirdek tahlilleri normal bulduysa ve model de "sevk gerekmiyor" diyorsa,
+  // SHAP maddeleri ("glukoz normal, albümin normal…") yeni bilgi vermez; tek satır özet gösterilir.
+  const normalNoReferral =
+    !!pred?.allNormalByRule && pred.items.find((i) => i.rank === 1)?.specialty.code === 'NO_REFERRAL';
 
   return (
     <Container className="py-4">
@@ -254,6 +280,19 @@ export const CaseDetailPage: React.FC = () => {
 
       {error && <Alert variant="danger">{error}</Alert>}
       {successMsg && <Alert variant="success">{successMsg}</Alert>}
+      {creationPredictionError && !pred && (
+        <Alert variant="warning">
+          <strong>Vaka kaydedildi ancak model tahmini üretilemedi.</strong>
+          <div className="small mt-1">{creationPredictionError}</div>
+          <div className="small">Model servisi çalışıyorsa aşağıdaki düğmeyle tahmini yeniden deneyebilirsiniz.</div>
+        </Alert>
+      )}
+      {detail.ageAtCase < 20 && (
+        <Alert variant="warning" className="py-2 small">
+          Hasta {detail.ageAtCase} yaşında. Model yalnızca 20 yaş ve üzeri verilerle eğitildi; öneriler bu hasta için
+          güvenilir olmayabilir.
+        </Alert>
+      )}
 
       <Row className="g-3">
         {/* Modül 1: Nesnel Veri Paneli */}
@@ -281,8 +320,11 @@ export const CaseDetailPage: React.FC = () => {
                           ? 'abnormal-row'
                           : '';
                     const refText = r.referenceRange
-                      ? `${r.referenceRange.low ?? '-'} – ${r.referenceRange.high ?? '-'}`
+                      ? formatRange(r.referenceRange.low, r.referenceRange.high)
                       : '-';
+                    const critParts: string[] = [];
+                    if (r.referenceRange?.criticalLow != null) critParts.push(`< ${formatNumber(r.referenceRange.criticalLow)}`);
+                    if (r.referenceRange?.criticalHigh != null) critParts.push(`> ${formatNumber(r.referenceRange.criticalHigh)}`);
                     return (
                       <tr key={r.id} className={rowClass}>
                         <td>
@@ -293,10 +335,17 @@ export const CaseDetailPage: React.FC = () => {
                           </div>
                         </td>
                         <td>
-                          <strong>{r.value}</strong>{' '}
+                          <strong>{formatNumber(r.value)}</strong>{' '}
                           <span className="text-muted small">{r.unit}</span>
                         </td>
-                        <td className="small text-muted">{refText}</td>
+                        <td className="small text-muted">
+                          {refText}
+                          {critParts.length > 0 && (
+                            <div className="text-danger" style={{ fontSize: '0.7rem' }}>
+                              Kritik: {critParts.join(' / ')}
+                            </div>
+                          )}
+                        </td>
                         <td>
                           <Badge
                             bg={FLAG_BADGE[r.flag]}
@@ -335,7 +384,7 @@ export const CaseDetailPage: React.FC = () => {
                         <Spinner size="sm" className="me-2" /> Model Çalıştırılıyor...
                       </>
                     ) : (
-                      'Model Tahmini Üret (xgb-nhanes-v2.0)'
+                      'Model Tahmini Üret'
                     )}
                   </Button>
                 </div>
@@ -354,7 +403,7 @@ export const CaseDetailPage: React.FC = () => {
                     </span>
                   </div>
 
-                  {pred.allNormalByRule && (
+                  {pred.allNormalByRule && !normalNoReferral && (
                     <Alert variant="success" className="py-2 small">
                       Kural katmanı: Tüm zorunlu çekirdek tahliller referans aralığı içinde.
                     </Alert>
@@ -366,9 +415,9 @@ export const CaseDetailPage: React.FC = () => {
                       <ul className="mb-0 mt-1 ps-3">
                         {pred.criticalAlerts.map((ca, idx) => (
                           <li key={idx}>
-                            {SPECIALTY_TR_BY_CODE[ca.specialty] ?? ca.specialty}:{' '}
+                            {specialtyNameByCode[ca.specialty] ?? ca.specialty}:{' '}
                             {formatPct(ca.probability)} (Temel oran: {formatPct(ca.prior)}, Lift:{' '}
-                            {ca.lift.toFixed(1)}x)
+                            {formatNumber(ca.lift)}x)
                           </li>
                         ))}
                       </ul>
@@ -376,16 +425,21 @@ export const CaseDetailPage: React.FC = () => {
                   )}
 
                   {pred.warnings && pred.warnings.length > 0 && (
-                    <div className="mb-3 d-flex flex-wrap gap-1">
-                      {pred.warnings.map((w, i) => (
-                        <Badge key={i} bg="secondary">
-                          {w}
-                        </Badge>
-                      ))}
-                    </div>
+                    <Alert variant="secondary" className="py-2 small">
+                      <strong>Model uyarıları:</strong>
+                      <ul className="mb-0 mt-1 ps-3">
+                        {pred.warnings.map((w, i) => (
+                          <li key={i}>{WARNING_LABEL[w] ?? w}</li>
+                        ))}
+                      </ul>
+                    </Alert>
                   )}
 
-                  <h6 className="mt-3 mb-2">Top-3 Poliklinik Olasılıkları</h6>
+                  <h6 className="mt-3 mb-1">Top-3 Poliklinik Önerisi</h6>
+                  <div className="text-muted mb-2" style={{ fontSize: '0.72rem' }}>
+                    Sıralama öncelik sırasıdır: nadir görülen bölümler taban oranlarına göre öne alınır. Yüzdeler
+                    modelin kalibre olasılığıdır; bu yüzden alt sıradaki bir bölümün yüzdesi daha yüksek olabilir.
+                  </div>
                   {pred.items.map((item) => (
                     <div key={item.id} className="mb-2">
                       <div className="d-flex justify-content-between small">
@@ -394,7 +448,7 @@ export const CaseDetailPage: React.FC = () => {
                         </span>
                         <span>
                           {formatPct(item.probability)}
-                          {item.lift != null ? ` (Lift ${item.lift.toFixed(2)}x)` : ''}
+                          {item.lift != null ? ` (Lift ${formatNumber(item.lift)}x)` : ''}
                         </span>
                       </div>
                       <ProgressBar
@@ -405,39 +459,48 @@ export const CaseDetailPage: React.FC = () => {
                     </div>
                   ))}
 
-                  <h6 className="mt-4 mb-2">SHAP Öznitelik Katkıları</h6>
-                  {pred.explanations.map((ex) => {
-                    const widthPct = Math.min(
-                      100,
-                      Math.round((Math.abs(ex.shapValue) / maxAbsShap) * 100),
-                    );
-                    const positive = ex.shapValue >= 0;
-                    return (
-                      <div key={ex.id} className="mb-2 pb-2 border-bottom">
-                        <div className="d-flex justify-content-between small">
-                          <strong>
-                            {ex.rank}. {ex.featureCode}
-                            {ex.featureValue != null ? ` = ${ex.featureValue}` : ''}
-                          </strong>
-                          <span className={positive ? 'text-danger' : 'text-primary'}>
-                            {positive ? '+' : ''}
-                            {ex.shapValue.toFixed(3)}
-                          </span>
+                  {normalNoReferral ? (
+                    <Alert variant="success" className="mt-4 py-2 small">
+                      Tüm zorunlu çekirdek tahliller referans aralığında; model de “sevk gerekmiyor” sonucunu
+                      destekliyor.
+                    </Alert>
+                  ) : (
+                    <>
+                    <h6 className="mt-4 mb-2">SHAP Öznitelik Katkıları</h6>
+                    {pred.explanations.map((ex) => {
+                      const widthPct = Math.min(
+                        100,
+                        Math.round((Math.abs(ex.shapValue) / maxAbsShap) * 100),
+                      );
+                      const positive = ex.shapValue >= 0;
+                      return (
+                        <div key={ex.id} className="mb-2 pb-2 border-bottom">
+                          <div className="d-flex justify-content-between small">
+                            <strong>
+                              {ex.rank}. {featureLabel(ex.featureCode)}
+                              {ex.featureValue != null ? ` = ${formatNumber(ex.featureValue)}` : ''}
+                            </strong>
+                            <span className={positive ? 'text-danger' : 'text-primary'}>
+                              {positive ? '+' : ''}
+                              {ex.shapValue.toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
+                            </span>
+                          </div>
+                          <div className="bg-light rounded my-1">
+                            <div
+                              className={`shap-bar ${positive ? 'bg-danger' : 'bg-primary'}`}
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                          {ex.text && <div className="small text-muted">{ex.text}</div>}
                         </div>
-                        <div className="bg-light rounded my-1">
-                          <div
-                            className={`shap-bar ${positive ? 'bg-danger' : 'bg-primary'}`}
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </div>
-                        {ex.text && <div className="small text-muted">{ex.text}</div>}
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
 
-                  <div className="small text-muted mt-3 fst-italic">
-                    {pred.disclaimer ?? 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.'}
-                  </div>
+                    <div className="small text-muted mt-3 fst-italic">
+                      {pred.disclaimer ?? 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.'}
+                    </div>
+                    </>
+                  )}
                 </>
               )}
             </Card.Body>
@@ -469,7 +532,7 @@ export const CaseDetailPage: React.FC = () => {
                       {detail.decision.timeToDecisionMs != null && (
                         <div>
                           İnceleme Süresi:{' '}
-                          {(detail.decision.timeToDecisionMs / 1000).toFixed(1)} sn
+                          {formatNumber(Math.round(detail.decision.timeToDecisionMs / 100) / 10)} sn
                         </div>
                       )}
                     </div>
@@ -480,7 +543,7 @@ export const CaseDetailPage: React.FC = () => {
                       <Card.Body className="py-2 px-3">
                         <div className="d-flex justify-content-between align-items-center mb-1">
                           <strong className="small">Simüle Edilmiş Hasta SMS</strong>
-                          <Badge bg="secondary">{detail.decision.notification.template}</Badge>
+                          <Badge bg="secondary">{NOTIFICATION_TEMPLATE_LABEL[detail.decision.notification.template]}</Badge>
                         </div>
                         <p className="small mb-1">"{detail.decision.notification.message}"</p>
                         <div className="text-muted" style={{ fontSize: '0.72rem' }}>
@@ -537,7 +600,7 @@ export const CaseDetailPage: React.FC = () => {
                         onChange={(e) => setSelectedSpecialtyId(Number(e.target.value))}
                         required
                       >
-                        {specialties.map((s) => (
+                        {overrideOptions.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.nameTr}
                           </option>
@@ -565,8 +628,8 @@ export const CaseDetailPage: React.FC = () => {
                     {reasonRequired && (
                       <Form.Text className="text-warning-emphasis">
                         {isManualReview && decisionType === 'APPROVE'
-                          ? 'MANUAL_REVIEW vakasında onay için gerekçe zorunludur.'
-                          : 'OVERRIDE/REJECT kararlarında gerekçe zorunludur.'}
+                          ? 'Manuel inceleme gerektiren vakada onay için gerekçe seçilmelidir.'
+                          : '"Değiştir" ve "Reddet / Ek Veri İste" kararlarında gerekçe seçilmelidir.'}
                       </Form.Text>
                     )}
                   </Form.Group>

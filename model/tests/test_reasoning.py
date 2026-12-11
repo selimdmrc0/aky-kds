@@ -13,8 +13,8 @@ def test_low_and_critical_hemoglobin():
     assert "referans aralığının altında" in out[0]["text"]
     assert "9,8 g/dL" in out[0]["text"]
     assert "12–16" in out[0]["text"]
-    assert "en çok artıran" in out[0]["text"]
-    assert "en çok artıran ikinci" in out[1]["text"]
+    assert out[0]["text"].endswith("Bu değer Hematoloji önerisini en çok destekleyen etkendir.")
+    assert "en çok destekleyen ikinci etkendir" in out[1]["text"]
 
     crit = build_explanations(["hgb"], {"hgb": 6.0}, np.array([2.0]), "HEMATOLOGY", "F")
     assert "kritik düzeyde altında" in crit[0]["text"]
@@ -26,8 +26,8 @@ def test_normal_hba1c_and_non_lab_templates():
     shap = np.array([0.8, 0.5, 0.3, 0.2])
     out = build_explanations(feats, vals, shap, "ENDOCRINOLOGY", "F", top_k=4)
     assert "referans aralığında" in out[0]["text"] and "5,4 %" in out[0]["text"]
-    assert "Yaş (64)" in out[1]["text"]
-    assert "Cinsiyet (Kadın)" in out[2]["text"]
+    assert out[1]["text"] == "Hasta yaşı (64), Endokrinoloji önerisini en çok destekleyen ikinci etkendir."
+    assert out[2]["text"].startswith("Hastanın kadın olması,")
     assert "Referans aralığı dışındaki tahlil sayısı (5)" in out[3]["text"]
 
 
@@ -39,3 +39,16 @@ def test_measured_flags_and_non_positive_shap_excluded():
     out = build_explanations(feats, vals, shap, "HEMATOLOGY", "F")
     assert [x["feature"] for x in out] == ["hgb"]
     assert "nedensellik kanıtlamaz" in DISCLAIMER
+
+
+def test_no_referral_phrasing():
+    feats = ["glu", "age"]
+    vals = {"glu": 90.0, "age": 33.0}
+    out = build_explanations(feats, vals, np.array([0.056, 0.039]), "NO_REFERRAL", "M")
+    assert out[0]["text"] == (
+        "Glukoz (açlık şartsız) referans aralığında (90 mg/dL; referans 70–140). "
+        "Bu değer “sevk gerekmiyor” sonucunu en çok destekleyen etkendir."
+    )
+    assert out[1]["text"] == "Hasta yaşı (33), “sevk gerekmiyor” sonucunu en çok destekleyen ikinci etkendir."
+    for item in out:
+        assert "ancak" not in item["text"] and "Sevk gerekmiyor önerisi" not in item["text"]

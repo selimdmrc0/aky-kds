@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { AdminService } from './admin.service';
+import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
@@ -22,8 +23,8 @@ export class AdminController {
   }
 
   @Get('audit-logs')
-  auditLogs(@Query('limit') limit?: string, @Query('action') action?: string) {
-    return this.admin.listAuditLogs(limit ? Number(limit) : 100, action);
+  auditLogs(@Query() query: AuditLogsQueryDto) {
+    return this.admin.listAuditLogs(query.limit ?? 100, query.action);
   }
 
   @Get('audit-logs/verify')

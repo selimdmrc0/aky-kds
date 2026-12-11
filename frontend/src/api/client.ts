@@ -9,6 +9,7 @@ import {
   DecisionType,
   LabTest,
   LoginResponse,
+  Paginated,
   PhysicianRef,
   Sex,
   Specialty,
@@ -41,6 +42,12 @@ export function clearAuthSession(): void {
   localStorage.removeItem(USER_KEY);
 }
 
+/** Oturum süresi dolunca (401) çağrılacak dinleyici; AuthProvider bunu kaydeder. */
+let unauthorizedHandler: (() => void) | null = null;
+export function onUnauthorized(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -64,8 +71,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers,
   });
 
-  if (res.status === 401) {
+  // Giriş isteğindeki 401 "yanlış parola" demektir; oturum sonlandırılmaz.
+  if (res.status === 401 && path !== '/auth/login') {
     clearAuthSession();
+    unauthorizedHandler?.();
   }
 
   const text = await res.text();
@@ -104,13 +113,18 @@ export const api = {
 
   getLabTests: () => request<LabTest[]>('/catalog/lab-tests'),
 
-  getCases: (params?: { status?: string; predictionStatus?: string; search?: string }) => {
+  getCases: (
+    params?: { status?: string; predictionStatus?: string; search?: string; page?: number; pageSize?: number },
+    signal?: AbortSignal,
+  ) => {
     const q = new URLSearchParams();
+    if (params?.page) q.set('page', String(params.page));
+    if (params?.pageSize) q.set('pageSize', String(params.pageSize));
     if (params?.status) q.set('status', params.status);
     if (params?.predictionStatus) q.set('predictionStatus', params.predictionStatus);
     if (params?.search) q.set('search', params.search);
     const suffix = q.toString() ? `?${q.toString()}` : '';
-    return request<CaseListItem[]>(`/cases${suffix}`);
+    return request<Paginated<CaseListItem>>(`/cases${suffix}`, { signal });
   },
 
   getCaseDetail: (id: string) => request<CaseDetailDto>(`/cases/${id}`),

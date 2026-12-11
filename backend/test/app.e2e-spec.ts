@@ -35,7 +35,7 @@ describe('AKY-KDS Clinical API (e2e)', () => {
             feature: 'hgb',
             value: 9.2,
             shap: 1.35,
-            text: 'Hemoglobin referans aralığının altında (9,2 g/dL; referans 12–16) ve bu değer Hematoloji önerisini en çok artıran özelliktir.',
+            text: 'Hemoglobin referans aralığının altında (9,2 g/dL; referans 12–16). Bu değer Hematoloji önerisini en çok destekleyen etkendir.',
           },
         ],
         disclaimer: 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.',
@@ -173,6 +173,14 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .send({ type: DecisionType.OVERRIDE, selectedSpecialtyId: nephId })
       .expect(400);
 
+    // Top-3 içindeki bir bölüme OVERRIDE -> 400 (APPROVE kullanılmalı)
+    const top1SpecId: number = createRes.body.prediction.items[0].specialtyId;
+    await request(app.getHttpServer())
+      .post(`/api/cases/${createRes.body.id}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ type: DecisionType.OVERRIDE, selectedSpecialtyId: top1SpecId, reason: DecisionReason.OTHER })
+      .expect(400);
+
     await request(app.getHttpServer())
       .post(`/api/cases/${createRes.body.id}/decision`)
       .set('Authorization', `Bearer ${physicianToken}`)
@@ -197,11 +205,11 @@ describe('AKY-KDS Clinical API (e2e)', () => {
 
     // Diğer hekim: listede göremez, detayına / tahminine / kararına erişemez (403)
     const list2 = await request(app.getHttpServer())
-      .get('/api/cases')
+      .get('/api/cases?pageSize=100')
       .set('Authorization', `Bearer ${physician2Token}`)
       .expect(200);
-    expect(list2.body.some((c: { id: string }) => c.id === caseId)).toBe(false);
-    for (const c of list2.body as Array<{ assignedPhysician: { id: string } | null }>) {
+    expect(list2.body.items.some((c: { id: string }) => c.id === caseId)).toBe(false);
+    for (const c of list2.body.items as Array<{ assignedPhysician: { id: string } | null }>) {
       expect(c.assignedPhysician?.id).not.toBe(hekim1Id);
     }
     await request(app.getHttpServer())
@@ -220,10 +228,10 @@ describe('AKY-KDS Clinical API (e2e)', () => {
 
     // Yönetici tüm vakaları görür
     const adminList = await request(app.getHttpServer())
-      .get('/api/cases')
+      .get('/api/cases?pageSize=100')
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
-    expect(adminList.body.some((c: { id: string }) => c.id === caseId)).toBe(true);
+    expect(adminList.body.items.some((c: { id: string }) => c.id === caseId)).toBe(true);
   });
 
   it('lets admin reassign an open case; new physician can then decide, old one cannot', async () => {
@@ -259,11 +267,12 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .set('Authorization', `Bearer ${physicianToken}`)
       .send({ type: DecisionType.REJECT, reason: DecisionReason.OTHER })
       .expect(403);
-    await request(app.getHttpServer())
+    const rejectRes = await request(app.getHttpServer())
       .post(`/api/cases/${caseId}/decision`)
       .set('Authorization', `Bearer ${physician2Token}`)
       .send({ type: DecisionType.REJECT, reason: DecisionReason.INSUFFICIENT_DATA })
       .expect(201);
+    expect(rejectRes.body.notification.template).toBe('REVIEW_REQUIRED');
 
     // Karar verilmiş vaka aktarılamaz
     await request(app.getHttpServer())
@@ -280,6 +289,108 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .send({ birthYear: 1970, sex: Sex.MALE, labs: [{ code: 'hgb', value: 13.9 }], autoPredict: false })
       .expect(201);
     expect(['Dr. Ayşe Yılmaz', 'Dr. Mehmet Demir']).toContain(createRes.body.assignedPhysician.fullName);
+  });
+
+  it('returns 400/409 instead of 500 for invalid input', async () => {
+    const server = app.getHttpServer();
+    await request(server).get('/api/cases?status=FOO').set('Authorization', `Bearer ${physicianToken}`).expect(400);
+    await request(server)
+      .get('/api/admin/audit-logs?limit=abc')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(400);
+    await request(server).get('/api/cases/not-a-uuid').set('Authorization', `Bearer ${physicianToken}`).expect(400);
+
+    const protocolNo = `E2E-DUP-${Date.now()}`;
+    const body = { protocolNo, birthYear: 1980, sex: Sex.MALE, labs: [{ code: 'hgb', value: 13 }], autoPredict: false };
+    await request(server).post('/api/cases').set('Authorization', `Bearer ${physicianToken}`).send(body).expect(201);
+    await request(server).post('/api/cases').set('Authorization', `Bearer ${physicianToken}`).send(body).expect(409);
+
+    await request(server)
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: 1980, sex: Sex.MALE, labs: [{ code: 'hgb', value: -1 }], autoPredict: false })
+      .expect(400);
+    await request(server)
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: new Date().getFullYear() + 1, sex: Sex.MALE, labs: [{ code: 'hgb', value: 13 }], autoPredict: false })
+      .expect(400);
+  });
+
+  it('computes admin stats consistently with the database', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/admin/stats')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const dbTotal = await prisma.physicianDecision.count();
+    expect(res.body.decisions.total).toBe(dbTotal);
+    const perPhysician = res.body.physicians.reduce((a: number, p: { totalDecisions: number }) => a + p.totalDecisions, 0);
+    expect(perPhysician).toBe(dbTotal);
+    expect(res.body.cases.total).toBe(await prisma.labCase.count());
+  });
+
+  it('paginates the case list', async () => {
+    const server = app.getHttpServer();
+    const p1 = await request(server)
+      .get('/api/cases?page=1&pageSize=2')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(p1.body.items).toHaveLength(2);
+    expect(p1.body.total).toBeGreaterThan(2);
+    const p2 = await request(server)
+      .get('/api/cases?page=2&pageSize=2')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(p2.body.items[0].id).not.toBe(p1.body.items[0].id);
+    await request(server).get('/api/cases?pageSize=1000').set('Authorization', `Bearer ${adminToken}`).expect(400);
+  });
+
+  it('blocks re-prediction on a decided case', async () => {
+    const server = app.getHttpServer();
+    const createRes = await request(server)
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: 1985, sex: Sex.FEMALE, labs: [{ code: 'hgb', value: 9.1 }] })
+      .expect(201);
+    await request(server)
+      .post(`/api/cases/${createRes.body.id}/decision`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ type: DecisionType.REJECT, reason: DecisionReason.INSUFFICIENT_DATA })
+      .expect(201);
+    await request(server)
+      .post(`/api/cases/${createRes.body.id}/predict`)
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .expect(409);
+  });
+
+  it('keeps the audit hash chain valid under concurrent writes', async () => {
+    const server = app.getHttpServer();
+    await Promise.all(
+      Array.from({ length: 15 }, () =>
+        request(server)
+          .post('/api/cases')
+          .set('Authorization', `Bearer ${physicianToken}`)
+          .send({ birthYear: 1979, sex: Sex.MALE, labs: [{ code: 'hgb', value: 12 }], autoPredict: false })
+          .expect(201),
+      ),
+    );
+    const verifyRes = await request(server)
+      .get('/api/admin/audit-logs/verify')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(verifyRes.body.valid).toBe(true);
+  });
+
+  it('rate-limits repeated login attempts', async () => {
+    const server = app.getHttpServer();
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const res = await request(server)
+        .post('/api/auth/login')
+        .send({ email: 'yok@akykds.local', password: 'yanlis-parola' });
+      statuses.push(res.status);
+    }
+    expect(statuses).toContain(429);
   });
 
   it('blocks UPDATE and DELETE on audit_logs via PostgreSQL trigger', async () => {

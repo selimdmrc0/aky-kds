@@ -1,0 +1,11 @@
+# Backend imajı repo kökünden derlenir (model/src/reference_ranges.csv için)
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+backend/.env
+backend/.pgdata
+model/data
+model/artifacts
+docs
+.git
