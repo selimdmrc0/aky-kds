@@ -1,4 +1,12 @@
-import { CaseStatus, DecisionReason, DecisionType, PredictionStatus, ResultFlag, Sex } from '../types/api';
+import {
+  CaseStatus,
+  DecisionReason,
+  DecisionType,
+  NotificationTemplate,
+  PredictionStatus,
+  ResultFlag,
+  Sex,
+} from '../types/api';
 
 export const SEX_LABEL: Record<Sex, string> = {
   MALE: 'Erkek',
@@ -91,3 +99,10 @@ export function formatRange(low: number | null | undefined, high: number | null 
   if (high != null) return `≤ ${formatNumber(high)}`;
   return '-';
 }
+
+export const NOTIFICATION_TEMPLATE_LABEL: Record<NotificationTemplate, string> = {
+  REFERRAL: 'Bölüme yönlendirme',
+  NORMAL_RESULT: 'Sonuçlar normal',
+  NO_REFERRAL_REVIEWED: 'Değerlendirildi, sevk yok',
+  REVIEW_REQUIRED: 'Hekime başvuru',
+};

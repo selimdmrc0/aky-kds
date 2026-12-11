@@ -27,6 +27,7 @@ import {
   formatPct,
   formatRange,
   MODEL_FEATURE_LABEL,
+  NOTIFICATION_TEMPLATE_LABEL,
   PREDICTION_STATUS_LABEL,
   SEX_LABEL,
   WARNING_LABEL,
@@ -542,7 +543,7 @@ export const CaseDetailPage: React.FC = () => {
                       <Card.Body className="py-2 px-3">
                         <div className="d-flex justify-content-between align-items-center mb-1">
                           <strong className="small">Simüle Edilmiş Hasta SMS</strong>
-                          <Badge bg="secondary">{detail.decision.notification.template}</Badge>
+                          <Badge bg="secondary">{NOTIFICATION_TEMPLATE_LABEL[detail.decision.notification.template]}</Badge>
                         </div>
                         <p className="small mb-1">"{detail.decision.notification.message}"</p>
                         <div className="text-muted" style={{ fontSize: '0.72rem' }}>

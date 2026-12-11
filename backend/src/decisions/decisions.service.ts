@@ -167,11 +167,14 @@ export class DecisionsService {
       );
 
       let notification: unknown = null;
-      if (selectedSpecialty && (dto.type === DecisionType.APPROVE || dto.type === DecisionType.OVERRIDE)) {
+      // Her karar türünde hastaya nötr bir SMS gider; REJECT'te bölüm yoktur ve
+      // hasta yalnızca hekimine yönlendirilir.
+      const smsSpecialty = dto.type === DecisionType.REJECT ? null : selectedSpecialty;
+      if (dto.type === DecisionType.REJECT || selectedSpecialty) {
         notification = await this.notifications.createSimulatedNotification(tx, {
           decisionId: decision.id,
           patientId: labCase.patientId,
-          specialty: selectedSpecialty,
+          specialty: smsSpecialty,
           hasAbnormalResult: labCase.results.some((r) => r.flag !== ResultFlag.NORMAL),
           actorId: physicianId,
           ipAddress,

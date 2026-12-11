@@ -11,7 +11,7 @@ export type DecisionReason =
   | 'SUSPECTED_MODEL_ERROR'
   | 'INSUFFICIENT_DATA'
   | 'OTHER';
-export type NotificationTemplate = 'REFERRAL' | 'NORMAL_RESULT' | 'NO_REFERRAL_REVIEWED';
+export type NotificationTemplate = 'REFERRAL' | 'NORMAL_RESULT' | 'NO_REFERRAL_REVIEWED' | 'REVIEW_REQUIRED';
 
 export interface AuthUser {
   id: string;

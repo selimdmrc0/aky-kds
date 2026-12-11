@@ -35,4 +35,14 @@ describe('NotificationsService.buildNeutralSmsMessage', () => {
     expect(res.message).toBe('Hekiminizin önerisiyle Hematoloji için randevu almanız önerilir.');
     expectNeutral(res.message);
   });
+
+  it.each([false, true])('produces neutral review message for REJECT without specialty (abnormal=%s)', (abnormal) => {
+    const res = NotificationsService.buildNeutralSmsMessage(null, abnormal);
+    expect(res.template).toBe(NotificationTemplate.REVIEW_REQUIRED);
+    expect(res.message).toBe(
+      'Tahlil sonuçlarınız hekiminiz tarafından değerlendirilmiştir. Değerlendirmenin tamamlanması için hekiminize başvurunuz.',
+    );
+    expect(res.message.toLowerCase()).not.toContain('normal');
+    expectNeutral(res.message);
+  });
 });

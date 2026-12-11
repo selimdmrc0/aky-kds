@@ -267,11 +267,12 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .set('Authorization', `Bearer ${physicianToken}`)
       .send({ type: DecisionType.REJECT, reason: DecisionReason.OTHER })
       .expect(403);
-    await request(app.getHttpServer())
+    const rejectRes = await request(app.getHttpServer())
       .post(`/api/cases/${caseId}/decision`)
       .set('Authorization', `Bearer ${physician2Token}`)
       .send({ type: DecisionType.REJECT, reason: DecisionReason.INSUFFICIENT_DATA })
       .expect(201);
+    expect(rejectRes.body.notification.template).toBe('REVIEW_REQUIRED');
 
     // Karar verilmiş vaka aktarılamaz
     await request(app.getHttpServer())
