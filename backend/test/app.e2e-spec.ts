@@ -35,7 +35,7 @@ describe('AKY-KDS Clinical API (e2e)', () => {
             feature: 'hgb',
             value: 9.2,
             shap: 1.35,
-            text: 'Hemoglobin referans aralığının altında (9,2 g/dL; referans 12–16) ve bu değer Hematoloji önerisini en çok artıran özelliktir.',
+            text: 'Hemoglobin referans aralığının altında (9,2 g/dL; referans 12–16). Bu değer Hematoloji önerisini en çok destekleyen etkendir.',
           },
         ],
         disclaimer: 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.',
