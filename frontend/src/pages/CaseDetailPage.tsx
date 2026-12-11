@@ -215,6 +215,10 @@ export const CaseDetailPage: React.FC = () => {
     pred && pred.explanations.length > 0
       ? Math.max(...pred.explanations.map((ex) => Math.abs(ex.shapValue)), 0.01)
       : 1;
+  // Kural katmanı tüm çekirdek tahlilleri normal bulduysa ve model de "sevk gerekmiyor" diyorsa,
+  // SHAP maddeleri ("glukoz normal, albümin normal…") yeni bilgi vermez; tek satır özet gösterilir.
+  const normalNoReferral =
+    !!pred?.allNormalByRule && pred.items.find((i) => i.rank === 1)?.specialty.code === 'NO_REFERRAL';
 
   return (
     <Container className="py-4">
@@ -398,7 +402,7 @@ export const CaseDetailPage: React.FC = () => {
                     </span>
                   </div>
 
-                  {pred.allNormalByRule && (
+                  {pred.allNormalByRule && !normalNoReferral && (
                     <Alert variant="success" className="py-2 small">
                       Kural katmanı: Tüm zorunlu çekirdek tahliller referans aralığı içinde.
                     </Alert>
@@ -454,39 +458,48 @@ export const CaseDetailPage: React.FC = () => {
                     </div>
                   ))}
 
-                  <h6 className="mt-4 mb-2">SHAP Öznitelik Katkıları</h6>
-                  {pred.explanations.map((ex) => {
-                    const widthPct = Math.min(
-                      100,
-                      Math.round((Math.abs(ex.shapValue) / maxAbsShap) * 100),
-                    );
-                    const positive = ex.shapValue >= 0;
-                    return (
-                      <div key={ex.id} className="mb-2 pb-2 border-bottom">
-                        <div className="d-flex justify-content-between small">
-                          <strong>
-                            {ex.rank}. {featureLabel(ex.featureCode)}
-                            {ex.featureValue != null ? ` = ${formatNumber(ex.featureValue)}` : ''}
-                          </strong>
-                          <span className={positive ? 'text-danger' : 'text-primary'}>
-                            {positive ? '+' : ''}
-                            {ex.shapValue.toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
-                          </span>
+                  {normalNoReferral ? (
+                    <Alert variant="success" className="mt-4 py-2 small">
+                      Tüm zorunlu çekirdek tahliller referans aralığında; model de “sevk gerekmiyor” sonucunu
+                      destekliyor.
+                    </Alert>
+                  ) : (
+                    <>
+                    <h6 className="mt-4 mb-2">SHAP Öznitelik Katkıları</h6>
+                    {pred.explanations.map((ex) => {
+                      const widthPct = Math.min(
+                        100,
+                        Math.round((Math.abs(ex.shapValue) / maxAbsShap) * 100),
+                      );
+                      const positive = ex.shapValue >= 0;
+                      return (
+                        <div key={ex.id} className="mb-2 pb-2 border-bottom">
+                          <div className="d-flex justify-content-between small">
+                            <strong>
+                              {ex.rank}. {featureLabel(ex.featureCode)}
+                              {ex.featureValue != null ? ` = ${formatNumber(ex.featureValue)}` : ''}
+                            </strong>
+                            <span className={positive ? 'text-danger' : 'text-primary'}>
+                              {positive ? '+' : ''}
+                              {ex.shapValue.toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
+                            </span>
+                          </div>
+                          <div className="bg-light rounded my-1">
+                            <div
+                              className={`shap-bar ${positive ? 'bg-danger' : 'bg-primary'}`}
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                          {ex.text && <div className="small text-muted">{ex.text}</div>}
                         </div>
-                        <div className="bg-light rounded my-1">
-                          <div
-                            className={`shap-bar ${positive ? 'bg-danger' : 'bg-primary'}`}
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </div>
-                        {ex.text && <div className="small text-muted">{ex.text}</div>}
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
 
-                  <div className="small text-muted mt-3 fst-italic">
-                    {pred.disclaimer ?? 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.'}
-                  </div>
+                    <div className="small text-muted mt-3 fst-italic">
+                      {pred.disclaimer ?? 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.'}
+                    </div>
+                    </>
+                  )}
                 </>
               )}
             </Card.Body>
