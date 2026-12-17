@@ -214,7 +214,11 @@ export interface PublicEvaluateResult {
   top3: { rank: number; code: string; nameTr: string; isReferral: boolean; probability: number }[];
   hasCriticalValue: boolean;
   allNormalNoReferral: boolean;
+  /** En yüksek olasılık "Sevk gerekmiyor"da (sıralama öncelik sırası olduğu için başta olmayabilir) */
+  noReferralMostLikely: boolean;
+  /** Yalnızca referans dışındaki tahliller için sade açıklamalar */
   explanations: string[];
+  anyOutOfRange: boolean;
   missingRequired: string[];
   ageWarning: boolean;
   fewLabs: boolean;

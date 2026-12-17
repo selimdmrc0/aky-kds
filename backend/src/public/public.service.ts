@@ -134,6 +134,21 @@ export class PublicService {
       probability: t.probability,
     }));
     const allNormalNoReferral = Boolean(data.rule_check?.all_normal) && top3[0]?.code === 'NO_REFERRAL';
+    // Sıralama öncelik sırasıdır (nadir bölümler öne alınır); en olası sonuç ayrıca bildirilir
+    const mostLikely = [...top3].sort((a, b) => b.probability - a.probability)[0];
+
+    // Halka açık sayfada gerekçe yalnızca referans dışındaki tahliller için gösterilir.
+    // Yaş, cinsiyet ve aralık içindeki değerler (SHAP'ın küçük kaymaları) kullanıcıyı yanıltır.
+    const outOfRange = new Set(
+      [...(data.rule_check?.abnormal ?? []), ...(data.rule_check?.critical ?? [])].map((a) => a.code),
+    );
+    const explanations = allNormalNoReferral
+      ? []
+      : (data.explanations ?? [])
+          .filter((e) => outOfRange.has(e.feature))
+          // "Bu değer … önerisini en çok destekleyen … etkendir." kuyruğu atılır; sıra numarası
+          // elenen maddeler yüzünden yanlış olurdu.
+          .map((e) => e.text.replace(/\s*Bu değer .*etkendir\.?\s*$/u, '').trim());
 
     return {
       modelVersion: data.model_version,
@@ -141,7 +156,9 @@ export class PublicService {
       // Kritik değer varsa yalnızca genel bir uyarı gösterilir (değer/tanı yazılmaz)
       hasCriticalValue: (data.rule_check?.critical?.length ?? 0) > 0,
       allNormalNoReferral,
-      explanations: allNormalNoReferral ? [] : (data.explanations ?? []).map((e) => e.text),
+      noReferralMostLikely: mostLikely?.code === 'NO_REFERRAL',
+      explanations,
+      anyOutOfRange: outOfRange.size > 0,
       missingRequired: data.rule_check?.missing_required ?? [],
       ageWarning: dto.age < 20,
       fewLabs: (data.warnings ?? []).includes('few_labs'),

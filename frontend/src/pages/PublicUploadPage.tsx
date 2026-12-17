@@ -236,7 +236,7 @@ export const PublicUploadPage: React.FC = () => {
             )}
             <Card className="shadow-sm border-0">
               <Card.Body className="p-4">
-                <h2 className="h4 mb-1">Başvurabileceğiniz bölümler</h2>
+                <h2 className="h4 mb-1">Ön değerlendirme sonucu</h2>
                 <div className="text-muted small mb-3">
                   Yapay zekâ destekli ön bilgi · model {result.modelVersion}
                 </div>
@@ -259,36 +259,67 @@ export const PublicUploadPage: React.FC = () => {
                   </Alert>
                 ) : (
                   <>
-                    {result.top3.map((t) => (
-                      <div key={t.code} className="mb-3">
-                        <div className="d-flex justify-content-between">
-                          <span>
-                            <strong>{t.rank}.</strong> {t.nameTr}
-                          </span>
-                          <span className="text-muted small">olasılık {formatPct(t.probability)}</span>
+                    {result.noReferralMostLikely ? (
+                      <>
+                        <Alert variant="success">
+                          Model belirgin bir bölüm yönlendirmesi önermiyor: en olası sonuç{' '}
+                          <strong>“Sevk gerekmiyor”</strong> (
+                          {formatPct(result.top3.find((t) => t.code === 'NO_REFERRAL')?.probability)}).
+                        </Alert>
+                        <h3 className="h6">Daha düşük olasılıkla değerlendirilen bölümler</h3>
+                        {result.top3
+                          .filter((t) => t.code !== 'NO_REFERRAL')
+                          .map((t) => (
+                            <div key={t.code} className="mb-3">
+                              <div className="d-flex justify-content-between">
+                                <span>{t.nameTr}</span>
+                                <span className="text-muted small">olasılık {formatPct(t.probability)}</span>
+                              </div>
+                              <ProgressBar now={Math.round(t.probability * 100)} style={{ height: 6 }} />
+                            </div>
+                          ))}
+                      </>
+                    ) : (
+                      <>
+                        {result.top3.map((t) => (
+                          <div key={t.code} className="mb-3">
+                            <div className="d-flex justify-content-between">
+                              <span>
+                                <strong>{t.rank}.</strong> {t.nameTr}
+                              </span>
+                              <span className="text-muted small">olasılık {formatPct(t.probability)}</span>
+                            </div>
+                            <ProgressBar
+                              now={Math.round(t.probability * 100)}
+                              variant={t.isReferral ? 'primary' : 'secondary'}
+                              style={{ height: 6 }}
+                            />
+                          </div>
+                        ))}
+                        <div className="text-muted mb-3" style={{ fontSize: '0.8rem' }}>
+                          Sıralama öncelik sırasıdır: nadir görülen bölümler taban oranlarına göre öne alınır; bu yüzden
+                          alt sıradaki bir bölümün yüzdesi daha yüksek olabilir.
                         </div>
-                        <ProgressBar
-                          now={Math.round(t.probability * 100)}
-                          variant={t.isReferral ? 'primary' : 'secondary'}
-                          style={{ height: 6 }}
-                        />
-                      </div>
-                    ))}
+                      </>
+                    )}
                     <div className="text-muted mb-3" style={{ fontSize: '0.8rem' }}>
-                      Sıralama öncelik sırasıdır: nadir görülen bölümler taban oranlarına göre öne alınır; bu yüzden alt
-                      sıradaki bir bölümün yüzdesi daha yüksek olabilir. <strong>Bu yüzdeler tanı değildir</strong>,
-                      modelin benzer tahlil sonuçlarına bakarak verdiği olasılık tahminidir.
+                      <strong>Bu yüzdeler tanı değildir</strong>, modelin benzer tahlil sonuçlarına bakarak verdiği
+                      olasılık tahminidir.
                     </div>
 
-                    {result.explanations.length > 0 && (
+                    {result.explanations.length > 0 ? (
                       <>
-                        <h3 className="h6">Modelin dikkate aldığı başlıca etkenler</h3>
+                        <h3 className="h6">Referans aralığı dışındaki değerleriniz</h3>
                         <ul className="small">
                           {result.explanations.map((t, i) => (
                             <li key={i}>{t}</li>
                           ))}
                         </ul>
                       </>
+                    ) : (
+                      !result.anyOutOfRange && (
+                        <p className="small">Girdiğiniz değerlerin hepsi referans aralığında.</p>
+                      )
                     )}
                   </>
                 )}
@@ -296,7 +327,9 @@ export const PublicUploadPage: React.FC = () => {
                 <Alert variant="info" className="mt-3 mb-3">
                   Bu sonuç bir ön bilgidir. <strong>Kesin değerlendirme için hekiminize danışın.</strong>
                 </Alert>
-                {result.disclaimer && <div className="text-muted small mb-3">{result.disclaimer}</div>}
+                {result.disclaimer && result.explanations.length > 0 && (
+                  <div className="text-muted small mb-3">{result.disclaimer}</div>
+                )}
 
                 <Button variant="outline-primary" onClick={resetAll}>
                   Yeni değerlendirme

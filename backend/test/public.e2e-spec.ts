@@ -47,7 +47,11 @@ describe('Halka açık tahlil yükleme API (e2e)', () => {
       ],
       critical_alerts: [],
       rule_check: { all_normal: false, missing_required: ['wbc'], abnormal: [], critical: [{ code: 'crea', flag: 'CRITICAL_HIGH' }] },
-      explanations: [{ rank: 1, feature: 'crea', value: 3.4, shap: 1.1, text: 'Kreatinin yüksek.' }],
+      explanations: [
+        { rank: 1, feature: 'crea', value: 3.4, shap: 1.1, text: 'Kreatinin referans aralığının kritik düzeyde üzerinde (3,4 mg/dL). Bu değer Nefroloji önerisini en çok destekleyen etkendir.' },
+        { rank: 2, feature: 'age', value: 66, shap: 0.4, text: 'Hasta yaşı (66), Nefroloji önerisini en çok destekleyen ikinci etkendir.' },
+        { rank: 3, feature: 'hct', value: 45, shap: 0.2, text: 'Hematokrit referans aralığında (45 %). Bu değer Nefroloji önerisini en çok destekleyen üçüncü etkendir.' },
+      ],
       disclaimer: 'SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz.',
       warnings: ['few_labs'],
     };
@@ -121,7 +125,9 @@ describe('Halka açık tahlil yükleme API (e2e)', () => {
     expect(res.body.top3.map((t: any) => t.nameTr)).toEqual(['Nefroloji', 'Sevk gerekmiyor', 'Hematoloji']);
     expect(res.body.top3[0].probability).toBe(0.41);
     expect(res.body.hasCriticalValue).toBe(true);
-    expect(res.body.explanations).toEqual(['Kreatinin yüksek.']);
+    // yalnızca referans dışı değer gerekçe olarak döner; yaş ve aralık içi değer elenir
+    expect(res.body.explanations).toEqual(['Kreatinin referans aralığının kritik düzeyde üzerinde (3,4 mg/dL).']);
+    expect(res.body.noReferralMostLikely).toBe(true); // %45 > %41
     expect(res.body.fewLabs).toBe(true);
     // Kritik uyarı değer/tanı içermez: yanıt yalnızca bir bayrak taşır
     expect(JSON.stringify(res.body)).not.toContain('CRITICAL_HIGH');
