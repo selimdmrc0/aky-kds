@@ -1,4 +1,10 @@
-# Geliştirme ortamı — yalnızca yerel kullanım içindir.
+# AKY-KDS — tüm sistemi tek komutla ayağa kaldırır (yalnızca yerel geliştirme/gösterim).
+#
+#   docker compose up --build        → http://localhost:5173
+#   docker compose up -d db          → yalnızca PostgreSQL (eski kullanım)
+#
+# Eğitilmiş model dosyaları (model/artifacts/xgb_v2/*.joblib, booster.json) git'te yoktur;
+# yerel klasörden salt okunur bağlanır. Yoksa model servisi 503 döner, sistemin geri kalanı çalışır.
 services:
   db:
     image: postgres:16-alpine
@@ -8,9 +14,55 @@ services:
       POSTGRES_PASSWORD: akykds_dev
       POSTGRES_DB: akykds
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - akykds-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U akykds"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  model:
+    build: ./model
+    container_name: akykds-model
+    volumes:
+      - ./model/artifacts:/app/artifacts:ro
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8000/v1/specialties"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: akykds-backend
+    environment:
+      DATABASE_URL: postgresql://akykds:akykds_dev@db:5432/akykds?schema=public
+      MODEL_SERVICE_URL: http://model:8000
+      JWT_SECRET: ${JWT_SECRET:-docker-yerel-gelistirme-anahtari-degistirin}
+      JWT_EXPIRES_IN: 8h
+      CORS_ORIGIN: http://localhost:5173
+      TRUST_PROXY: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+      model:
+        condition: service_started
+    ports:
+      - "3000:3000"
+
+  frontend:
+    build: ./frontend
+    container_name: akykds-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
 
 volumes:
   akykds-pgdata:

@@ -1,0 +1,19 @@
+# Model servisi (FastAPI) çalışma zamanı bağımlılıkları — TAM SÜRÜMLER.
+#
+# ÖNEMLİ: Kayıtlı model (artifacts/xgb_v2/model.joblib) bu sürümlerle
+# eğitildi (bkz. metadata.json → library_versions). scikit-learn sürümü
+# değişirse kalibre model hatalı olasılıklar üretir (ör. %40 yerine %99.9).
+# Sürüm yükseltmek için modeli yeniden eğitip metadata'yı güncelleyin.
+scikit-learn==1.9.1
+xgboost==3.4.1
+shap==0.54.1
+
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+joblib==1.6.0
+pyarrow==26.0.1
+
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+pydantic==2.14.4

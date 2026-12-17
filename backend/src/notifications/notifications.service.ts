@@ -11,14 +11,23 @@ export class NotificationsService {
    * Sevk gerekmeyen vakada "değer saptanmamıştır" ifadesi yalnızca tüm
    * tahliller referans aralığındaysa kullanılır; aksi halde hastaya yanlış
    * güvence vermeyen nötr bir mesaj gönderilir.
+   * Bölüm seçilmeyen (REJECT / ek veri istenen) kararda hasta hekimine
+   * yönlendirilir; neden ya da sonuç belirtilmez.
    */
   static buildNeutralSmsMessage(
-    specialty: { isReferral: boolean; nameTr: string },
+    specialty: { isReferral: boolean; nameTr: string } | null,
     hasAbnormalResult: boolean,
   ): {
     template: NotificationTemplate;
     message: string;
   } {
+    if (specialty === null) {
+      return {
+        template: NotificationTemplate.REVIEW_REQUIRED,
+        message:
+          'Tahlil sonuçlarınız hekiminiz tarafından değerlendirilmiştir. Değerlendirmenin tamamlanması için hekiminize başvurunuz.',
+      };
+    }
     if (!specialty.isReferral && hasAbnormalResult) {
       return {
         template: NotificationTemplate.NO_REFERRAL_REVIEWED,
@@ -44,7 +53,7 @@ export class NotificationsService {
     params: {
       decisionId: string;
       patientId: string;
-      specialty: { isReferral: boolean; nameTr: string };
+      specialty: { isReferral: boolean; nameTr: string } | null; // null = REJECT
       hasAbnormalResult: boolean;
       actorId: string;
       ipAddress?: string | null;

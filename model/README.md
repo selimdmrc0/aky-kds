@@ -13,7 +13,7 @@
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # servis için yeterli olan: requirements-service.txt (tam sürümler)
 ```
 
 > Not: XGBoost/SHAP için Python 3.11 veya 3.12 önerilir; en yeni Python sürümlerinde hazır paket (wheel) bulunmayabilir.

@@ -26,6 +26,9 @@ function stableStringify(value: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(',')}}`;
 }
 
+/** audit_logs hash zinciri için advisory lock anahtarı (sabit, uygulama genelinde tek). */
+export const AUDIT_CHAIN_LOCK_KEY = 7_420_260_001;
+
 @Injectable()
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
@@ -49,8 +52,20 @@ export class AuditService {
     return createHash('sha256').update(body).digest('hex');
   }
 
+  /**
+   * Hash zincirine yeni kayıt ekler. Eşzamanlı isteklerin aynı `prevHash`'i
+   * okuyup zinciri çatallamasını önlemek için transaction süresince bir
+   * PostgreSQL advisory lock alınır; kayıtlar böylece tek sırada yazılır.
+   */
   async append(entry: AuditAppendInput, tx?: Prisma.TransactionClient) {
-    const db = tx ?? this.prisma;
+    if (!tx) {
+      return this.prisma.$transaction((innerTx) => this.appendLocked(entry, innerTx));
+    }
+    return this.appendLocked(entry, tx);
+  }
+
+  private async appendLocked(entry: AuditAppendInput, db: Prisma.TransactionClient) {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(${AUDIT_CHAIN_LOCK_KEY})`;
     const last = await db.auditLog.findFirst({ orderBy: { id: 'desc' }, select: { hash: true } });
     const prevHash = last?.hash ?? null;
     const createdAt = new Date();

@@ -52,6 +52,19 @@ aky-kds/
 
 Ana veri seti: **NHANES 2013–2023 (4 çakışmayan döngü: `2013–2014`, `2015–2016`, `2017–Mart 2020`, `2021–2023`)** (açık erişim). MIMIC-IV erişimi sağlanırsa değerlendirilir; MIMIC-IV verisi ve türevleri **hiçbir koşulda** bu repoya veya harici yapay zeka servislerine yüklenmez (PhysioNet DUA). Ayrıntılar: [model/data/README.md](model/data/README.md).
 
+## Tek komutla çalıştırma (Docker)
+
+Docker Desktop kuruluysa tüm sistem (PostgreSQL, model servisi, klinik API, önyüz) tek komutla açılır:
+
+```bash
+docker compose up --build
+```
+
+- Önyüz: http://localhost:5173 · API: http://localhost:3000/api · Model servisi: http://localhost:8000
+- Eğitilmiş model dosyaları git'te yoktur; `model/artifacts/xgb_v2/` klasöründeki yerel dosyalar konteynere salt okunur bağlanır.
+- Veritabanı açılışta otomatik migrate edilir ve demo verisi yüklenir. Sıfırlamak için: `docker compose down -v`.
+- Yerelde 5432 portu doluysa: `DB_PORT=5434 docker compose up --build`.
+
 ## Geliştirme (hızlı başlangıç)
 
 ### 1. Veritabanı (PostgreSQL)
@@ -72,7 +85,9 @@ Docker ile veya yerel PostgreSQL 15+ ile çalıştırılabilir. Yerel PostgreSQL
 cd model
 python -m venv .venv
 .venv\Scripts\activate        # Windows
-pip install -r requirements.txt
+pip install -r requirements.txt   # yalnızca servis için: requirements-service.txt
+# Not: scikit-learn / xgboost / shap sürümleri modelle birebir aynı olmalı
+# (requirements-service.txt'de sabitli). Farklıysa servis başlamaz.
 
 # Model (`v2`) hazır değilse yeniden üretme:
 # python -m src.download && python -m src.build_dataset --version v2 && python -m src.split --version v2
@@ -85,7 +100,7 @@ uvicorn service.main:app --port 8000
 ```bash
 # Backend
 cd backend
-cp .env.example .env          # Yerel PG 5433 için DATABASE_URL portunu 5433 yapın
+cp .env.example .env          # Yerel PG 5433 için DATABASE_URL portunu 5433 yapın; JWT_SECRET zorunludur
 npm install
 npx prisma migrate dev
 npx prisma db seed

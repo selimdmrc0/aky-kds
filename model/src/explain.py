@@ -12,12 +12,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-os.environ.setdefault("MPLCONFIGDIR", tempfile.gettempdir())
-
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import shap
@@ -68,6 +62,14 @@ def _feat_label(code: str) -> str:
 
 
 def plot_global_shap(shap_3d: np.ndarray, feats: list[str], classes: list[str], version: str, out_path: Path) -> None:
+    # matplotlib yalnızca grafik üretirken yüklenir; model servisi bu modülden
+    # yalnızca ShapExplainer'ı kullandığı için matplotlib'e ihtiyaç duymaz.
+    os.environ.setdefault("MPLCONFIGDIR", tempfile.gettempdir())
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     n_cls = len(classes)
     fig, axes = plt.subplots(2, 4, figsize=(16, 7.5))
     mean_abs = np.abs(shap_3d).mean(axis=0)

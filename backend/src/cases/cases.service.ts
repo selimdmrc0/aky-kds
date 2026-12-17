@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { CaseStatus, PredictionStatus, ResultFlag, Role } from '@prisma/client';
+import { CaseStatus, PredictionStatus, Prisma, ResultFlag, Role } from '@prisma/client';
 import { AuthUser } from '../auth/current-user.decorator';
 import { assertCaseAccess } from '../common/case-access.util';
 import { AuditService } from '../audit/audit.service';
-import { computeEgfrCkdEpi2021, evaluateLabFlag, pickReferenceRange } from '../common/reference.util';
+import { computeEgfrCkdEpi2021, evaluateLabFlag, pickReferenceRange, RangeEntry } from '../common/reference.util';
 import { PredictionsService } from '../predictions/predictions.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCaseDto } from './dto/create-case.dto';
@@ -17,39 +17,51 @@ export class CasesService {
   ) {}
 
   async listCases(
-    filters: { status?: CaseStatus; predictionStatus?: PredictionStatus; search?: string },
+    filters: {
+      status?: CaseStatus;
+      predictionStatus?: PredictionStatus;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    },
     user: AuthUser,
   ) {
-    const cases = await this.prisma.labCase.findMany({
-      where: {
-        // Hekim yalnızca kendisine atanan vakaları görür; yönetici hepsini.
-        assignedPhysicianId: user.role === Role.ADMIN ? undefined : user.id,
-        status: filters.status || undefined,
-        prediction: filters.predictionStatus ? { status: filters.predictionStatus } : undefined,
-        patient: filters.search
-          ? { protocolNo: { contains: filters.search.trim(), mode: 'insensitive' } }
-          : undefined,
-      },
-      orderBy: [{ createdAt: 'desc' }],
-      include: {
-        patient: true,
-        assignedPhysician: { select: { id: true, fullName: true } },
-        results: { select: { flag: true } },
-        prediction: {
-          include: {
-            items: { orderBy: { rank: 'asc' }, include: { specialty: true } },
+    const page = filters.page ?? 1;
+    const pageSize = filters.pageSize ?? 25;
+    const where: Prisma.LabCaseWhereInput = {
+      // Hekim yalnızca kendisine atanan vakaları görür; yönetici hepsini.
+      assignedPhysicianId: user.role === Role.ADMIN ? undefined : user.id,
+      status: filters.status || undefined,
+      prediction: filters.predictionStatus ? { status: filters.predictionStatus } : undefined,
+      patient: filters.search ? { protocolNo: { contains: filters.search.trim(), mode: 'insensitive' } } : undefined,
+    };
+    const [total, cases] = await this.prisma.$transaction([
+      this.prisma.labCase.count({ where }),
+      this.prisma.labCase.findMany({
+        where,
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: {
+          patient: true,
+          assignedPhysician: { select: { id: true, fullName: true } },
+          results: { select: { flag: true } },
+          prediction: {
+            include: {
+              items: { orderBy: { rank: 'asc' }, include: { specialty: true } },
+            },
+          },
+          decision: {
+            include: {
+              selectedSpecialty: true,
+              physician: { select: { id: true, fullName: true } },
+            },
           },
         },
-        decision: {
-          include: {
-            selectedSpecialty: true,
-            physician: { select: { id: true, fullName: true } },
-          },
-        },
-      },
-    });
+      }),
+    ]);
 
-    return cases.map((c) => {
+    const items = cases.map((c) => {
       const abnormalCount = c.results.filter((r) => r.flag !== ResultFlag.NORMAL).length;
       const criticalCount = c.results.filter(
         (r) => r.flag === ResultFlag.CRITICAL_LOW || r.flag === ResultFlag.CRITICAL_HIGH,
@@ -81,6 +93,7 @@ export class CasesService {
         decision: c.decision,
       };
     });
+    return { items, total, page, pageSize };
   }
 
   async getCaseDetail(id: string, user?: AuthUser) {
@@ -235,9 +248,59 @@ export class CasesService {
       dto.protocolNo?.trim() ||
       `AKY-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}-${Date.now().toString().slice(-3)}`;
 
+    if (dto.protocolNo?.trim()) {
+      const existing = await this.prisma.patient.findUnique({ where: { protocolNo } });
+      if (existing) {
+        throw new ConflictException(`Bu protokol numarası zaten kayıtlı: ${protocolNo}`);
+      }
+    }
+
     const assignedPhysicianId = await this.pickAssignee(actor);
 
-    const createdCase = await this.prisma.$transaction(async (tx) => {
+    let createdCase: { id: string };
+    try {
+      createdCase = await this.createCaseRecords(
+        dto,
+        protocolNo,
+        labValues,
+        testByCode,
+        ageAtCase,
+        assignedPhysicianId,
+        actorId,
+        ipAddress,
+      );
+    } catch (err) {
+      // Eşzamanlı aynı protokol no (patients.protocol_no unique) -> 409
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException(`Bu protokol numarası zaten kayıtlı: ${protocolNo}`);
+      }
+      throw err;
+    }
+
+    let predictionError: string | null = null;
+    if (dto.autoPredict !== false) {
+      try {
+        await this.predictions.predictForCase(createdCase.id, actorId, ipAddress);
+      } catch (err) {
+        predictionError = (err as Error).message;
+      }
+    }
+
+    const detail = await this.getCaseDetail(createdCase.id);
+    return { ...detail, predictionError };
+  }
+
+  private createCaseRecords(
+    dto: CreateCaseDto,
+    protocolNo: string,
+    labValues: Record<string, number>,
+    testByCode: Map<string, { id: number; unit: string; referenceRanges: RangeEntry[] }>,
+    ageAtCase: number,
+    assignedPhysicianId: string | null,
+    actorId: string,
+    ipAddress?: string | null,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
       const patient = await tx.patient.create({
         data: {
           protocolNo,
@@ -284,17 +347,5 @@ export class CasesService {
 
       return labCase;
     });
-
-    let predictionError: string | null = null;
-    if (dto.autoPredict !== false) {
-      try {
-        await this.predictions.predictForCase(createdCase.id, actorId, ipAddress);
-      } catch (err) {
-        predictionError = (err as Error).message;
-      }
-    }
-
-    const detail = await this.getCaseDetail(createdCase.id);
-    return { ...detail, predictionError };
   }
 }

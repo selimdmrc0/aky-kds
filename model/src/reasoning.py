@@ -10,9 +10,9 @@ from .reference import CRITICAL_HIGH, CRITICAL_LOW, HIGH, LOW, flag_value, get_r
 DISCLAIMER = "SHAP modelin neyi kullandığını gösterir; nedensellik kanıtlamaz."
 
 RANK_PHRASES = {
-    1: "en çok artıran",
-    2: "en çok artıran ikinci",
-    3: "en çok artıran üçüncü",
+    1: "en çok destekleyen etkendir",
+    2: "en çok destekleyen ikinci etkendir",
+    3: "en çok destekleyen üçüncü etkendir",
 }
 
 
@@ -47,7 +47,15 @@ def _lab_meta(code: str) -> tuple[str, str] | None:
 
 
 def _rank_phrase(rank: int) -> str:
-    return RANK_PHRASES.get(rank, f"en çok artıran {rank}.")
+    return RANK_PHRASES.get(rank, f"en çok destekleyen {rank}. etkendir")
+
+
+def _target_phrase(specialty_code: str) -> str:
+    """Cümlenin nesnesi: bölüm için "X önerisini", sevk yoksa "“sevk gerekmiyor” sonucunu"."""
+    if specialty_code == "NO_REFERRAL":
+        return "“sevk gerekmiyor” sonucunu"
+    dept = CLASS_NAMES_TR.get(specialty_code, specialty_code)
+    return f"{dept} önerisini"
 
 
 def format_feature_reason(
@@ -57,20 +65,20 @@ def format_feature_reason(
     sex: str,
     rank: int,
 ) -> str:
-    dept = CLASS_NAMES_TR.get(specialty_code, specialty_code)
-    phrase = _rank_phrase(rank)
+    target = _target_phrase(specialty_code)
+    tail = f"{target} {_rank_phrase(rank)}."
 
     if feat == "age":
-        return f"Yaş ({int(round(val))}) {dept} önerisine katkı sağlamaktadır."
+        return f"Hasta yaşı ({int(round(val))}), {tail}"
     if feat == "sex_female":
-        sex_tr = "Kadın" if round(val) == 1 else "Erkek"
-        return f"Cinsiyet ({sex_tr}) {dept} önerisine katkı sağlamaktadır."
+        sex_tr = "kadın" if round(val) == 1 else "erkek"
+        return f"Hastanın {sex_tr} olması, {tail}"
     if feat == "n_abnormal":
-        return f"Referans aralığı dışındaki tahlil sayısı ({int(round(val))}) {dept} önerisine katkı sağlamaktadır."
+        return f"Referans aralığı dışındaki tahlil sayısı ({int(round(val))}), {tail}"
 
     meta = _lab_meta(feat)
     if meta is None:
-        return f"{feat} ({fmt_tr(val)}) {dept} önerisine katkı sağlamaktadır."
+        return f"{feat} ({fmt_tr(val)}), {tail}"
 
     name_tr, unit = meta
     val_str = f"{fmt_tr(val)} {unit}".strip()
@@ -78,15 +86,13 @@ def format_feature_reason(
     rng_str = format_range(get_range(feat, sex))
     ref_part = f"; referans {rng_str}" if rng_str else ""
 
-    if flag == CRITICAL_LOW:
-        return f"{name_tr} referans aralığının kritik düzeyde altında ({val_str}{ref_part}) ve bu değer {dept} önerisini {phrase} özelliktir."
-    if flag == LOW:
-        return f"{name_tr} referans aralığının altında ({val_str}{ref_part}) ve bu değer {dept} önerisini {phrase} özelliktir."
-    if flag == CRITICAL_HIGH:
-        return f"{name_tr} referans aralığının kritik düzeyde üzerinde ({val_str}{ref_part}) ve bu değer {dept} önerisini {phrase} özelliktir."
-    if flag == HIGH:
-        return f"{name_tr} referans aralığının üzerinde ({val_str}{ref_part}) ve bu değer {dept} önerisini {phrase} özelliktir."
-    return f"{name_tr} referans aralığında ({val_str}{ref_part}), ancak değeri {dept} önerisine katkı sağlamaktadır."
+    status = {
+        CRITICAL_LOW: "referans aralığının kritik düzeyde altında",
+        LOW: "referans aralığının altında",
+        CRITICAL_HIGH: "referans aralığının kritik düzeyde üzerinde",
+        HIGH: "referans aralığının üzerinde",
+    }.get(flag, "referans aralığında")
+    return f"{name_tr} {status} ({val_str}{ref_part}). Bu değer {tail}"
 
 
 def build_explanations(

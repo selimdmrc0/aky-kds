@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import joblib
@@ -43,6 +45,34 @@ def expected_units() -> dict[str, str]:
 EXPECTED_UNITS = expected_units()
 
 
+# metadata.json → library_versions anahtarı : pip paket adı.
+# Bu kütüphanelerin sürümü modelin kaydedildiği sürümle birebir aynı olmalıdır;
+# aksi halde joblib ile yüklenen kalibre model sessizce hatalı olasılık üretebilir.
+PINNED_LIBRARIES = {"scikit_learn": "scikit-learn", "xgboost": "xgboost", "shap": "shap"}
+SKIP_VERSION_CHECK_ENV = "AKY_SKIP_VERSION_CHECK"
+
+
+class LibraryVersionMismatchError(RuntimeError):
+    """Kurulu ML kütüphanesi sürümü modelin eğitildiği sürümden farklı."""
+
+
+def check_library_versions(meta: dict) -> list[str]:
+    """Kurulu sürümleri metadata ile karşılaştırır; uyuşmazlıkların listesini döndürür."""
+    expected: dict = meta.get("library_versions", {}) or {}
+    problems: list[str] = []
+    for meta_key, dist_name in PINNED_LIBRARIES.items():
+        want = expected.get(meta_key)
+        if not want:
+            continue
+        try:
+            have = version(dist_name)
+        except PackageNotFoundError:
+            have = "kurulu değil"
+        if have != want:
+            problems.append(f"{dist_name}: model {want} ile eğitildi, kurulu sürüm {have}")
+    return problems
+
+
 class ModelPredictor:
     def __init__(self, artifact_dir: Path) -> None:
         meta_path = artifact_dir / "metadata.json"
@@ -52,6 +82,14 @@ class ModelPredictor:
             raise FileNotFoundError(f"Model dosyaları eksik: {artifact_dir}")
 
         self.meta: dict = json.loads(meta_path.read_text(encoding="utf-8"))
+        mismatches = check_library_versions(self.meta)
+        if mismatches and os.environ.get(SKIP_VERSION_CHECK_ENV) != "1":
+            raise LibraryVersionMismatchError(
+                "Kütüphane sürümü uyuşmazlığı, model yüklenmedi: "
+                + "; ".join(mismatches)
+                + ". `pip install -r requirements-service.txt` ile doğru sürümleri kurun "
+                + f"(bilerek geçmek için {SKIP_VERSION_CHECK_ENV}=1)."
+            )
         bundle: dict = joblib.load(model_path)
         self.model = bundle["model"]
         self.features: list[str] = bundle["features"]

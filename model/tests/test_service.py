@@ -3,10 +3,17 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from service.main import app
+from service.main import ARTIFACT_DIR, app
+from src.config import DATA_PROCESSED
 from src.featurize import KEPT_LAB_CODES
 from src.metrics import apply_prior_adjustment
 from src.split import load_split
+
+# Model dosyaları git'e girmez (bkz. .gitignore); yoksa servis testleri atlanır.
+pytestmark = pytest.mark.skipif(
+    not (ARTIFACT_DIR / "model.joblib").exists(),
+    reason=f"Eğitilmiş model yok: {ARTIFACT_DIR}/model.joblib",
+)
 
 
 @pytest.fixture(scope="module")
@@ -153,6 +160,34 @@ def test_model_not_loaded_returns_503(client):
         app.state.predictor = saved
 
 
+def test_known_case_probability_regression(client):
+    """Sürüm uyuşmazlığı kalibrasyonu bozarsa olasılıklar ~%99.9'a sıçrar; bunu yakalar.
+
+    Beklenen değer scikit-learn 1.9.1 / xgboost 3.4.1 / shap 0.54.1 ile ölçüldü.
+    Model yeniden eğitilirse bu değer güncellenmelidir.
+    """
+    if client.get("/health").json().get("model_version") != "xgb-nhanes-v2.0":
+        pytest.skip("Regresyon değeri yalnızca xgb-nhanes-v2.0 için geçerli.")
+    body = client.post(
+        "/v1/predict",
+        json={
+            "age": 66,
+            "sex": "MALE",
+            "labs": [
+                {"code": "hgb", "value": 7.5, "unit": "g/dL"},
+                {"code": "crea", "value": 3.4, "unit": "mg/dL"},
+            ],
+        },
+    ).json()
+    top1 = body["top3"][0]
+    assert top1["specialty"] == "NEPHROLOGY"
+    assert top1["probability"] == pytest.approx(0.4092, abs=0.01)
+
+
+@pytest.mark.skipif(
+    not any(DATA_PROCESSED.glob("dataset_*.parquet")),
+    reason="İşlenmiş veri seti yok (data/processed/dataset_*.parquet)",
+)
 def test_training_and_service_probability_consistency(client):
     pred = app.state.predictor
     units = {item["code"]: item["unit"] for item in client.get("/v1/features").json()}

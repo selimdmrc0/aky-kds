@@ -11,40 +11,59 @@ export class AdminService {
   ) {}
 
   async getStats() {
-    const [totalCases, pendingCases, awaitingCases, decidedCases, manualReviewCount, decisions, physicians] =
-      await Promise.all([
-        this.prisma.labCase.count(),
-        this.prisma.labCase.count({ where: { status: CaseStatus.PENDING_PREDICTION } }),
-        this.prisma.labCase.count({ where: { status: CaseStatus.AWAITING_DECISION } }),
-        this.prisma.labCase.count({ where: { status: CaseStatus.DECIDED } }),
-        this.prisma.prediction.count({ where: { status: PredictionStatus.MANUAL_REVIEW } }),
-        this.prisma.physicianDecision.findMany({ include: { selectedSpecialty: true } }),
-        this.prisma.user.findMany({
-          where: { role: Role.PHYSICIAN },
-          select: { id: true, fullName: true, email: true },
-        }),
-      ]);
+    // Tüm kararları belleğe almak yerine veritabanında gruplanır.
+    const [
+      totalCases,
+      pendingCases,
+      awaitingCases,
+      decidedCases,
+      manualReviewCount,
+      byTypeRows,
+      byReasonRows,
+      byPhysicianTypeRows,
+      byPhysicianTimeRows,
+      physicians,
+    ] = await Promise.all([
+      this.prisma.labCase.count(),
+      this.prisma.labCase.count({ where: { status: CaseStatus.PENDING_PREDICTION } }),
+      this.prisma.labCase.count({ where: { status: CaseStatus.AWAITING_DECISION } }),
+      this.prisma.labCase.count({ where: { status: CaseStatus.DECIDED } }),
+      this.prisma.prediction.count({ where: { status: PredictionStatus.MANUAL_REVIEW } }),
+      this.prisma.physicianDecision.groupBy({ by: ['type'], _count: { _all: true } }),
+      this.prisma.physicianDecision.groupBy({
+        by: ['reason'],
+        where: { reason: { not: null } },
+        _count: { _all: true },
+      }),
+      this.prisma.physicianDecision.groupBy({ by: ['physicianId', 'type'], _count: { _all: true } }),
+      this.prisma.physicianDecision.groupBy({
+        by: ['physicianId'],
+        where: { timeToDecisionMs: { not: null } },
+        _avg: { timeToDecisionMs: true },
+      }),
+      this.prisma.user.findMany({
+        where: { role: Role.PHYSICIAN },
+        select: { id: true, fullName: true, email: true },
+      }),
+    ]);
 
-    const byType = { APPROVE: 0, OVERRIDE: 0, REJECT: 0 };
+    const byType: Record<DecisionType, number> = { APPROVE: 0, OVERRIDE: 0, REJECT: 0 };
+    for (const row of byTypeRows) byType[row.type] = row._count._all;
+
     const reasonCounts: Record<string, number> = {};
-    for (const d of decisions) {
-      byType[d.type] += 1;
-      if (d.reason) {
-        reasonCounts[d.reason] = (reasonCounts[d.reason] ?? 0) + 1;
-      }
-    }
+    for (const row of byReasonRows) if (row.reason) reasonCounts[row.reason] = row._count._all;
+
+    const avgTimeByPhysician = new Map(byPhysicianTimeRows.map((r) => [r.physicianId, r._avg.timeToDecisionMs]));
 
     const physicianStats = physicians.map((p) => {
-      const pDecs = decisions.filter((d) => d.physicianId === p.id);
-      const total = pDecs.length;
-      const approveCount = pDecs.filter((d) => d.type === DecisionType.APPROVE).length;
-      const overrideCount = pDecs.filter((d) => d.type === DecisionType.OVERRIDE).length;
-      const rejectCount = pDecs.filter((d) => d.type === DecisionType.REJECT).length;
-      const approvalRate = total > 0 ? Number((approveCount / total).toFixed(4)) : null;
-
-      const timed = pDecs.map((d) => d.timeToDecisionMs).filter((t): t is number => t != null);
-      const avgTimeToDecisionMs =
-        timed.length > 0 ? Math.round(timed.reduce((a, b) => a + b, 0) / timed.length) : null;
+      const counts: Record<DecisionType, number> = { APPROVE: 0, OVERRIDE: 0, REJECT: 0 };
+      for (const row of byPhysicianTypeRows) {
+        if (row.physicianId === p.id) counts[row.type] = row._count._all;
+      }
+      const total = counts.APPROVE + counts.OVERRIDE + counts.REJECT;
+      const approvalRate = total > 0 ? Number((counts.APPROVE / total).toFixed(4)) : null;
+      const avgRaw = avgTimeByPhysician.get(p.id);
+      const avgTimeToDecisionMs = avgRaw != null ? Math.round(avgRaw) : null;
 
       const automationBiasWarning =
         total >= 5 &&
@@ -56,16 +75,16 @@ export class AdminService {
         fullName: p.fullName,
         email: p.email,
         totalDecisions: total,
-        approveCount,
-        overrideCount,
-        rejectCount,
+        approveCount: counts.APPROVE,
+        overrideCount: counts.OVERRIDE,
+        rejectCount: counts.REJECT,
         approvalRate,
         avgTimeToDecisionMs,
         automationBiasWarning,
       };
     });
 
-    const totalDec = decisions.length;
+    const totalDec = byType.APPROVE + byType.OVERRIDE + byType.REJECT;
     return {
       cases: {
         total: totalCases,
