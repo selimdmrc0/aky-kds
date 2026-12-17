@@ -52,6 +52,8 @@ export interface LabTest {
   unit: string;
   requiredCore: boolean;
   referenceRanges: ReferenceRange[];
+  /** Girilebilecek birimler; ilk eleman standart birim */
+  units?: string[];
 }
 
 export interface PatientSummary {
@@ -130,8 +132,9 @@ export interface CaseListItem {
 
 export interface CaseLabResultDto {
   id: string;
-  value: number;
-  unit: string;
+  value: number; // standart birimde (labTest.unit)
+  unit: string; // girilen birim
+  originalValue: number | null; // girilen birimdeki değer (dönüşüm yapıldıysa)
   flag: ResultFlag;
   labTest: {
     id: number;

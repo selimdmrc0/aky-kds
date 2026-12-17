@@ -201,12 +201,13 @@ model LabCase {
 }
 
 model LabResult {
-  id        String     @id @default(uuid())
-  caseId    String     @map("case_id")
-  labTestId Int        @map("lab_test_id")
-  value     Float
-  unit      String // gelen birim; standart birime çevrilmiş değer `value` alanındadır
-  flag      ResultFlag // kayıt anında referans aralığına göre hesaplanır
+  id            String     @id @default(uuid())
+  caseId        String     @map("case_id")
+  labTestId     Int        @map("lab_test_id")
+  value         Float // standart birimde (lab_tests.unit)
+  unit          String // girilen birim; standart birimse lab_tests.unit ile aynıdır
+  originalValue Float?     @map("original_value") // girilen birimdeki değer; dönüşüm yoksa null
+  flag          ResultFlag // kayıt anında referans aralığına göre hesaplanır
 
   labCase LabCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
   labTest LabTest @relation(fields: [labTestId], references: [id])

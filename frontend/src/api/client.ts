@@ -134,7 +134,7 @@ export const api = {
     birthYear: number;
     sex: Sex;
     phoneMasked?: string;
-    labs: { code: string; value: number }[];
+    labs: { code: string; value: number; unit?: string }[];
     autoPredict?: boolean;
   }) =>
     request<CaseDetailDto>('/cases', {
@@ -181,4 +181,89 @@ export const api = {
   },
 
   verifyAuditLogs: () => request<AuditVerifyResultDto>('/admin/audit-logs/verify'),
+};
+
+// ───────────── Halka açık tahlil yükleme (giriş gerektirmez, oturum bilgisi gönderilmez) ─────────────
+
+export interface PublicLabTest {
+  code: string;
+  nameTr: string;
+  unit: string;
+  requiredCore: boolean;
+  units: string[];
+}
+
+export interface PublicParsedLab {
+  code: string;
+  value: number;
+  unit: string | null;
+  unitRecognized: boolean;
+  sourceName: string;
+}
+
+export interface PublicParseResult {
+  kind: 'pdf' | 'csv';
+  labs: PublicParsedLab[];
+  skipped: { sourceName: string; value: string; reason: string }[];
+  age: number | null;
+  sex: Sex | null;
+}
+
+export interface PublicEvaluateResult {
+  modelVersion: string;
+  top3: { rank: number; code: string; nameTr: string; isReferral: boolean; probability: number }[];
+  hasCriticalValue: boolean;
+  allNormalNoReferral: boolean;
+  /** En yüksek olasılık "Sevk gerekmiyor"da (sıralama öncelik sırası olduğu için başta olmayabilir) */
+  noReferralMostLikely: boolean;
+  /** Yalnızca referans dışındaki tahliller için sade açıklamalar */
+  explanations: string[];
+  anyOutOfRange: boolean;
+  missingRequired: string[];
+  ageWarning: boolean;
+  fewLabs: boolean;
+  disclaimer: string | null;
+}
+
+async function publicRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/api/public${path}`, { ...init, credentials: 'omit' });
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  if (!res.ok) {
+    let msg =
+      typeof data === 'object' && data !== null && 'message' in data
+        ? Array.isArray((data as { message: unknown }).message)
+          ? (data as { message: string[] }).message.join(', ')
+          : String((data as { message: unknown }).message)
+        : `İstek başarısız (${res.status})`;
+    if (res.status === 429) msg = 'Çok sık istek gönderildi. Lütfen bir dakika bekleyip tekrar deneyin.';
+    if (res.status === 413) msg = 'Dosya çok büyük (en fazla 2 MB).';
+    throw new ApiError(res.status, msg);
+  }
+  return data as T;
+}
+
+export const publicApi = {
+  labTests: () => publicRequest<PublicLabTest[]>('/lab-tests'),
+  parse: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return publicRequest<PublicParseResult>('/parse', { method: 'POST', body: form });
+  },
+  evaluate: (payload: {
+    age: number;
+    sex: Sex;
+    consent: boolean;
+    labs: { code: string; value: number; unit?: string }[];
+  }) =>
+    publicRequest<PublicEvaluateResult>('/evaluate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 };

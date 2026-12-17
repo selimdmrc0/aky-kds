@@ -51,10 +51,7 @@ export const Navbar: React.FC = () => {
                 to="/tahlil-yukle"
                 active={location.pathname.startsWith('/tahlil-yukle')}
               >
-                Tahlil Yükle{' '}
-                <Badge bg="warning" text="dark" className="ms-1">
-                  Yakında
-                </Badge>
+                Tahlil Yükle
               </Nav.Link>
             </Nav>
             {user && (

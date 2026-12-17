@@ -15,6 +15,7 @@ import {
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../src/audit/audit.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { standardUnit } from '../src/common/units.util';
 import { computeEgfrCkdEpi2021, evaluateLabFlag, pickReferenceRange } from '../src/common/reference.util';
 
 const prisma = new PrismaClient();
@@ -244,6 +245,12 @@ async function main() {
 
   // 2) Tahliller ve Referans Aralıkları
   const csvRanges = parseReferenceRangesCsv();
+  // Birim tablosu (model/src/unit_conversions.csv) ile katalog aynı standart birimi kullanmalı
+  for (const lt of LAB_TESTS) {
+    if (standardUnit(lt.code) !== lt.unit) {
+      throw new Error(`unit_conversions.csv: '${lt.code}' standart birimi '${lt.unit}' olmalı.`);
+    }
+  }
   const labMap = new Map<string, { id: number; ranges: CsvRangeRow[] }>();
   for (const lt of LAB_TESTS) {
     const rec = await prisma.labTest.upsert({

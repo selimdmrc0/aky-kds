@@ -1,5 +1,6 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { getUnitCatalog } from '../common/units.util';
 import { PrismaService } from '../prisma/prisma.service';
 
 @UseGuards(JwtAuthGuard)
@@ -16,10 +17,16 @@ export class CatalogController {
   }
 
   @Get('lab-tests')
-  listLabTests() {
-    return this.prisma.labTest.findMany({
+  async listLabTests() {
+    const tests = await this.prisma.labTest.findMany({
       orderBy: [{ requiredCore: 'desc' }, { id: 'asc' }],
       include: { referenceRanges: true },
     });
+    const catalog = getUnitCatalog();
+    // units: girilebilecek birimler, standart birim ilk sırada
+    return tests.map((t) => ({
+      ...t,
+      units: (catalog.byCode.get(t.code) ?? [{ unit: t.unit }]).map((o) => o.unit),
+    }));
   }
 }
