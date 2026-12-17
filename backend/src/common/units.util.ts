@@ -37,6 +37,8 @@ export function normalizeUnit(raw: string): string {
   u = u.replace(/\s+/g, '');
   u = u.replace(/^x/, '');
   u = u.replace(/10e(\d+)/g, '10^$1').replace(/10\*\*(\d+)/g, '10^$1');
+  u = u.replace(/mikrolitre|mikrolt|mikrol|mcl/g, 'ul');
+  u = u.replace(/^1000\//, '10^3/').replace(/^10\^3\/mm\^?3$/, '10^3/ul');
   u = u.replace(/mm\^?3/g, 'ul');
   u = u.replace(/\/min\//g, '/dk/').replace(/1,73/g, '1.73').replace(/m\^2$/, 'm2');
   u = u.replace(/^iu\//, 'u/');

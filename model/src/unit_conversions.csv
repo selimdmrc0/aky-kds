@@ -36,6 +36,7 @@ mch,fmol,16.113,0,
 mchc,g/dL,1,0,standart
 mchc,g/L,0.1,0,
 mchc,mmol/L,1.611,0,
+mchc,%,1,0,bazı laboratuvarlar g/100 mL'yi % yazar
 rdw,%,1,0,standart
 plt,10^3/uL,1,0,standart
 plt,10^9/L,1,0,

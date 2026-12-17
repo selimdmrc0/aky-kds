@@ -7,7 +7,7 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { CaseDetailPage } from './pages/CaseDetailPage';
 import { LoginPage } from './pages/LoginPage';
 import { PhysicianCasesPage } from './pages/PhysicianCasesPage';
-import { PublicUploadPlaceholderPage } from './pages/PublicUploadPlaceholderPage';
+import { PublicUploadPage } from './pages/PublicUploadPage';
 
 const HomeRedirect: React.FC = () => {
   const { user, token } = useAuth();
@@ -48,7 +48,7 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           />
-          <Route path="/tahlil-yukle" element={<PublicUploadPlaceholderPage />} />
+          <Route path="/tahlil-yukle" element={<PublicUploadPage />} />
           <Route path="*" element={<HomeRedirect />} />
         </Routes>
       </BrowserRouter>
