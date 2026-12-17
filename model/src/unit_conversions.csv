@@ -1,0 +1,100 @@
+code,unit,factor,offset,note
+wbc,10^3/uL,1,0,standart
+wbc,10^9/L,1,0,
+wbc,/uL,0.001,0,
+lym_pct,%,1,0,standart
+mono_pct,%,1,0,standart
+neu_pct,%,1,0,standart
+eos_pct,%,1,0,standart
+baso_pct,%,1,0,standart
+lym_abs,10^3/uL,1,0,standart
+lym_abs,10^9/L,1,0,
+lym_abs,/uL,0.001,0,
+mono_abs,10^3/uL,1,0,standart
+mono_abs,10^9/L,1,0,
+mono_abs,/uL,0.001,0,
+neu_abs,10^3/uL,1,0,standart
+neu_abs,10^9/L,1,0,
+neu_abs,/uL,0.001,0,
+eos_abs,10^3/uL,1,0,standart
+eos_abs,10^9/L,1,0,
+eos_abs,/uL,0.001,0,
+baso_abs,10^3/uL,1,0,standart
+baso_abs,10^9/L,1,0,
+baso_abs,/uL,0.001,0,
+rbc,10^6/uL,1,0,standart
+rbc,10^12/L,1,0,
+hgb,g/dL,1,0,standart
+hgb,g/L,0.1,0,
+hgb,mmol/L,1.611,0,Hb monomer (Fe)
+hct,%,1,0,standart
+hct,L/L,100,0,
+mcv,fL,1,0,standart
+mcv,µm³,1,0,
+mch,pg,1,0,standart
+mch,fmol,16.113,0,
+mchc,g/dL,1,0,standart
+mchc,g/L,0.1,0,
+mchc,mmol/L,1.611,0,
+rdw,%,1,0,standart
+plt,10^3/uL,1,0,standart
+plt,10^9/L,1,0,
+plt,/uL,0.001,0,
+mpv,fL,1,0,standart
+alt,U/L,1,0,standart
+alt,µkat/L,60,0,
+ast,U/L,1,0,standart
+ast,µkat/L,60,0,
+alp,U/L,1,0,standart
+alp,µkat/L,60,0,
+ggt,U/L,1,0,standart
+ggt,µkat/L,60,0,
+ldh,U/L,1,0,standart
+ldh,µkat/L,60,0,
+ck,U/L,1,0,standart
+ck,µkat/L,60,0,
+tbil,mg/dL,1,0,standart
+tbil,µmol/L,0.05848,0,1 mg/dL = 17.1 µmol/L
+alb,g/dL,1,0,standart
+alb,g/L,0.1,0,
+glob,g/dL,1,0,standart
+glob,g/L,0.1,0,
+tp,g/dL,1,0,standart
+tp,g/L,0.1,0,
+bun,mg/dL,1,0,standart (BUN)
+bun,mmol/L,2.801,0,BUN veya üre (mmol/L)
+bun,mg/dL üre,0.4665,0,üre (mg/dL) -> BUN: 60/28 oranı
+crea,mg/dL,1,0,standart
+crea,µmol/L,0.011312,0,1 mg/dL = 88.4 µmol/L
+ua,mg/dL,1,0,standart
+ua,µmol/L,0.016812,0,1 mg/dL = 59.48 µmol/L
+ua,mmol/L,16.812,0,
+glu,mg/dL,1,0,standart
+glu,mmol/L,18.016,0,
+tg,mg/dL,1,0,standart
+tg,mmol/L,88.57,0,
+na,mmol/L,1,0,standart
+na,mEq/L,1,0,
+k,mmol/L,1,0,standart
+k,mEq/L,1,0,
+cl,mmol/L,1,0,standart
+cl,mEq/L,1,0,
+hco3,mmol/L,1,0,standart
+hco3,mEq/L,1,0,
+ca,mg/dL,1,0,standart
+ca,mmol/L,4.008,0,
+ca,mEq/L,2.004,0,
+phos,mg/dL,1,0,standart
+phos,mmol/L,3.097,0,
+iron,ug/dL,1,0,standart
+iron,µmol/L,5.585,0,
+osm,mOsm/kg,1,0,standart
+osm,mmol/kg,1,0,
+hba1c,%,1,0,standart (NGSP)
+hba1c,mmol/mol,0.09148,2.152,IFCC -> NGSP
+tchol,mg/dL,1,0,standart
+tchol,mmol/L,38.67,0,
+hdl,mg/dL,1,0,standart
+hdl,mmol/L,38.67,0,
+egfr,mL/dk/1.73m2,1,0,standart
+egfr,mL/min/1.73m2,1,0,

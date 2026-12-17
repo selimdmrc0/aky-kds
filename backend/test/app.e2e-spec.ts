@@ -317,6 +317,42 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .expect(400);
   });
 
+  it('converts entered units to the standard unit and keeps the entered value', async () => {
+    const server = app.getHttpServer();
+    const res = await request(server)
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({
+        birthYear: 1970,
+        sex: Sex.MALE,
+        labs: [
+          { code: 'hgb', value: 135, unit: 'g/L' },
+          { code: 'crea', value: 88.4, unit: 'µmol/L' },
+          { code: 'glu', value: 100 },
+        ],
+        autoPredict: false,
+      })
+      .expect(201);
+    const byCode = Object.fromEntries(res.body.results.map((r: any) => [r.labTest.code, r]));
+    expect(byCode.hgb.value).toBeCloseTo(13.5, 3);
+    expect(byCode.hgb.unit).toBe('g/L');
+    expect(byCode.hgb.originalValue).toBe(135);
+    expect(byCode.crea.value).toBeCloseTo(1.0, 3);
+    expect(byCode.glu.originalValue).toBeNull();
+    expect(byCode.glu.unit).toBe('mg/dL');
+
+    await request(server)
+      .post('/api/cases')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .send({ birthYear: 1970, sex: Sex.MALE, labs: [{ code: 'hgb', value: 13, unit: 'mg/dL' }], autoPredict: false })
+      .expect(400);
+
+    const cat = await request(server).get('/api/catalog/lab-tests').set('Authorization', `Bearer ${physicianToken}`).expect(200);
+    const crea = cat.body.find((t: any) => t.code === 'crea');
+    expect(crea.units[0]).toBe('mg/dL');
+    expect(crea.units).toContain('µmol/L');
+  });
+
   it('computes admin stats consistently with the database', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/admin/stats')

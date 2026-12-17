@@ -134,7 +134,7 @@ export const api = {
     birthYear: number;
     sex: Sex;
     phoneMasked?: string;
-    labs: { code: string; value: number }[];
+    labs: { code: string; value: number; unit?: string }[];
     autoPredict?: boolean;
   }) =>
     request<CaseDetailDto>('/cases', {

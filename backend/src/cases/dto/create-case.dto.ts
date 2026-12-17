@@ -21,6 +21,11 @@ export class LabInputDto {
   @IsNumber()
   @Min(0, { message: 'Tahlil değeri negatif olamaz.' })
   value!: number;
+
+  /** Girilen birim; verilmezse standart birim kabul edilir. Bkz. GET /catalog/lab-tests → units */
+  @IsOptional()
+  @IsString()
+  unit?: string;
 }
 
 export class CreateCaseDto {

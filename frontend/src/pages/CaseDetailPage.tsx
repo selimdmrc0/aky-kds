@@ -336,7 +336,12 @@ export const CaseDetailPage: React.FC = () => {
                         </td>
                         <td>
                           <strong>{formatNumber(r.value)}</strong>{' '}
-                          <span className="text-muted small">{r.unit}</span>
+                          <span className="text-muted small">{r.labTest.unit}</span>
+                          {r.originalValue != null && (
+                            <div className="text-muted" style={{ fontSize: '0.7rem' }}>
+                              Girilen: {formatNumber(r.originalValue)} {r.unit}
+                            </div>
+                          )}
                         </td>
                         <td className="small text-muted">
                           {refText}

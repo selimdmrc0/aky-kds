@@ -6,6 +6,7 @@ import { LabTest, Sex } from '../types/api';
 interface LabRow {
   code: string;
   value: string;
+  unit?: string; // boşsa standart birim
 }
 
 interface PresetTemplate {
@@ -134,7 +135,7 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
     e.preventDefault();
     setError(null);
 
-    const parsedLabs: { code: string; value: number }[] = [];
+    const parsedLabs: { code: string; value: number; unit?: string }[] = [];
     for (const r of rows) {
       // Not: Number('') === 0 olduğundan boş değer ayrıca kontrol edilir;
       // aksi halde boş bırakılan satır "0" olarak kaydedilirdi.
@@ -148,7 +149,7 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
         setError(`Tahlil değeri negatif olamaz: ${r.code}`);
         return;
       }
-      parsedLabs.push({ code: r.code, value: val });
+      parsedLabs.push({ code: r.code, value: val, unit: r.unit || undefined });
     }
     if (parsedLabs.length === 0) {
       setError('En az bir tahlil değeri girilmelidir.');
@@ -251,7 +252,7 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
               <tr>
                 <th>Tahlil</th>
                 <th style={{ width: '160px' }}>Değer</th>
-                <th style={{ width: '110px' }}>Birim</th>
+                <th style={{ width: '150px' }}>Birim</th>
                 <th style={{ width: '70px' }}>Sil</th>
               </tr>
             </thead>
@@ -265,7 +266,7 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
                         <Form.Select
                           size="sm"
                           value={row.code}
-                          onChange={(e) => updateRow(idx, { code: e.target.value })}
+                          onChange={(e) => updateRow(idx, { code: e.target.value, unit: undefined })}
                         >
                           {labTests.map((t) => (
                             <option key={t.code} value={t.code}>
@@ -291,7 +292,26 @@ export const NewCaseModal: React.FC<NewCaseModalProps> = ({ show, onHide, onCrea
                         required
                       />
                     </td>
-                    <td className="align-middle small text-muted">{meta?.unit ?? '-'}</td>
+                    <td className="align-middle">
+                      {meta?.units && meta.units.length > 1 ? (
+                        <Form.Select
+                          size="sm"
+                          aria-label="Birim"
+                          value={row.unit ?? meta.units[0]}
+                          onChange={(e) =>
+                            updateRow(idx, { unit: e.target.value === meta.units![0] ? undefined : e.target.value })
+                          }
+                        >
+                          {meta.units.map((u) => (
+                            <option key={u} value={u}>
+                              {u}
+                            </option>
+                          ))}
+                        </Form.Select>
+                      ) : (
+                        <span className="small text-muted">{meta?.unit ?? '-'}</span>
+                      )}
+                    </td>
                     <td className="text-center">
                       <Button
                         type="button"
