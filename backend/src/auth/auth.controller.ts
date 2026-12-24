@@ -1,3 +1,4 @@
+import { ApiTags } from '@nestjs/swagger';
 import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { Request, Response } from 'express';
@@ -5,8 +6,10 @@ import { AuthService } from './auth.service';
 import { AuthUser, CurrentUser } from './current-user.decorator';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard';
 import { SESSION_COOKIE, sessionCookieOptions } from './session-cookie';
 
+@ApiTags('Oturum')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -26,6 +29,16 @@ export class AuthController {
   @HttpCode(204)
   logout(@Res({ passthrough: true }) res: Response) {
     res.clearCookie(SESSION_COOKIE, sessionCookieOptions());
+  }
+
+  /**
+   * Sayfa açılışında oturum kontrolü: oturum yoksa 401 yerine 200 { user: null } döner
+   * (tarayıcı konsolunda gereksiz hata görünmez).
+   */
+  @UseGuards(OptionalJwtAuthGuard)
+  @Get('session')
+  session(@CurrentUser() user: AuthUser | null) {
+    return { user: user ?? null };
   }
 
   @UseGuards(JwtAuthGuard)

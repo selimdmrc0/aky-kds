@@ -16,7 +16,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 /**
  * Oturum, backend'in koyduğu httpOnly çerezdedir; arayüz belirteci görmez ve saklamaz.
- * Sayfa açılınca /auth/me ile oturumun hâlâ geçerli olup olmadığına bakılır.
+ * Sayfa açılınca /auth/session ile oturumun hâlâ geçerli olup olmadığına bakılır.
  */
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -27,8 +27,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     clearLegacyStoredSession();
     let cancelled = false;
     api
-      .me()
-      .then((u) => !cancelled && setUser(u))
+      .session()
+      .then((r) => !cancelled && setUser(r.user))
       .catch(() => !cancelled && setUser(null))
       .finally(() => !cancelled && setLoading(false));
     return () => {

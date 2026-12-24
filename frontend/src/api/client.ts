@@ -1,4 +1,5 @@
 import {
+  AdminDecisionDto,
   AdminStatsDto,
   AuditLogDto,
   AuditVerifyResultDto,
@@ -54,8 +55,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     credentials: 'same-origin', // httpOnly oturum çerezi
   });
 
-  // Giriş isteğindeki 401 "yanlış parola", açılıştaki /auth/me 401'i "oturum yok" demektir.
-  if (res.status === 401 && path !== '/auth/login' && path !== '/auth/me') {
+  // Giriş isteğindeki 401 "yanlış parola" demektir; oturum sonlandırılmaz.
+  if (res.status === 401 && path !== '/auth/login') {
     unauthorizedHandler?.();
   }
 
@@ -82,6 +83,19 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+/** Yönetici raporları için tarih aralığı (YYYY-AA-GG, iki uç dahil). */
+export interface DateRange {
+  from?: string;
+  to?: string;
+}
+
+function rangeQuery(range?: DateRange): string {
+  const q = new URLSearchParams();
+  if (range?.from) q.set('from', range.from);
+  if (range?.to) q.set('to', range.to);
+  return q.toString() ? `?${q.toString()}` : '';
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>('/auth/login', {
@@ -90,6 +104,8 @@ export const api = {
     }),
 
   me: () => request<AuthUser>('/auth/me'),
+  /** Oturum yoksa { user: null } (401 değil) */
+  session: () => request<{ user: AuthUser | null }>('/auth/session'),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 
   getSpecialties: () => request<Specialty[]>('/catalog/specialties'),
@@ -153,12 +169,20 @@ export const api = {
 
   getPhysicians: () => request<PhysicianRef[]>('/admin/physicians'),
 
-  getAdminStats: () => request<AdminStatsDto>('/admin/stats'),
+  getAdminStats: (range?: DateRange) => request<AdminStatsDto>(`/admin/stats${rangeQuery(range)}`),
 
-  getAuditLogs: (params?: { limit?: number; action?: string }) => {
+  getAdminDecisions: (range?: DateRange) =>
+    request<AdminDecisionDto[]>(`/admin/decisions${rangeQuery(range)}`),
+
+  /** CSV indirme adresi (oturum çerezi aynı siteden otomatik gönderilir). */
+  decisionsExportUrl: (range?: DateRange) => `/api/admin/decisions/export${rangeQuery(range)}`,
+
+  getAuditLogs: (params?: { limit?: number; action?: string } & DateRange) => {
     const q = new URLSearchParams();
     if (params?.limit) q.set('limit', String(params.limit));
     if (params?.action) q.set('action', params.action);
+    if (params?.from) q.set('from', params.from);
+    if (params?.to) q.set('to', params.to);
     const suffix = q.toString() ? `?${q.toString()}` : '';
     return request<AuditLogDto[]>(`/admin/audit-logs${suffix}`);
   },

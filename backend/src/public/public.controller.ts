@@ -1,3 +1,4 @@
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   BadRequestException,
   Body,
@@ -24,6 +25,7 @@ const PER_MIN = Number(process.env.PUBLIC_RATE_LIMIT_PER_MIN ?? 10);
  * IP başına dakikada PUBLIC_RATE_LIMIT_PER_MIN istek; dosya en fazla UPLOAD_MAX_BYTES.
  * Hiçbir uç veritabanına veya denetim kaydına yazmaz.
  */
+@ApiTags('Halka açık')
 @UseGuards(ThrottlerGuard)
 @Throttle({ default: { ttl: 60_000, limit: PER_MIN } })
 @Controller('public')
@@ -31,11 +33,18 @@ export class PublicController {
   constructor(private readonly service: PublicService) {}
 
   @SkipThrottle()
+  @ApiOperation({ summary: 'Tahlil listesi ve kabul edilen birimler' })
   @Get('lab-tests')
   labTests() {
     return this.service.listLabTests();
   }
 
+  @ApiOperation({
+    summary: 'CSV veya metinli e-Nabız PDF dosyasından tahlil değerlerini oku',
+    description: 'Dosya saklanmaz. Okunan değerler kullanıcıya onaylatılmak üzere döner.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
   @Post('parse')
   @HttpCode(200)
   @UseInterceptors(
@@ -50,6 +59,10 @@ export class PublicController {
     return this.service.parseUpload(file.buffer);
   }
 
+  @ApiOperation({
+    summary: 'Onaylanmış değerlerle ön değerlendirme (tanı değildir)',
+    description: 'consent=true zorunlu. Değerler veritabanına, denetim kaydına veya loglara yazılmaz.',
+  })
   @Post('evaluate')
   @HttpCode(200)
   evaluate(@Body() dto: EvaluateDto) {
