@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Sex } from '@prisma/client';
 import { computeEgfrCkdEpi2021 } from '../common/reference.util';
 import { getUnitCatalog, standardUnit, toStandard } from '../common/units.util';
+import { modelServiceHeaders } from '../common/model-client.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { EvaluateDto } from './dto/evaluate.dto';
 import { extractPdfLines, parseEnabizLines, parseLabCsv, ParsedReport } from './lab-report.parser';
@@ -113,7 +114,7 @@ export class PublicService {
     try {
       const res = await fetch(`${baseUrl}/v1/predict`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: modelServiceHeaders(this.config),
         body: JSON.stringify({ age: dto.age, sex: dto.sex, labs }),
         signal: AbortSignal.timeout(10000),
       });

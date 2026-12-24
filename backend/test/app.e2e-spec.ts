@@ -417,6 +417,30 @@ describe('AKY-KDS Clinical API (e2e)', () => {
     expect(verifyRes.body.valid).toBe(true);
   });
 
+  it('keeps the session in an httpOnly cookie and clears it on logout', async () => {
+    const server = app.getHttpServer();
+    const login = await request(server)
+      .post('/api/auth/login')
+      .send({ email: 'hekim@akykds.local', password: 'Hekim123!' })
+      .expect(201);
+    const setCookie = ([] as string[]).concat(login.headers['set-cookie'] ?? []);
+    const session = setCookie.find((c) => c.startsWith('akykds_session='));
+    expect(session).toBeDefined();
+    expect(session).toMatch(/HttpOnly/i);
+    expect(session).toMatch(/SameSite=Strict/i);
+    expect(session).toMatch(/Path=\/api/);
+    const cookie = session!.split(';')[0];
+
+    const me = await request(server).get('/api/auth/me').set('Cookie', cookie).expect(200);
+    expect(me.body.email).toBe('hekim@akykds.local');
+    await request(server).get('/api/cases').set('Cookie', cookie).expect(200);
+    await request(server).get('/api/auth/me').set('Cookie', 'akykds_session=bozuk').expect(401);
+
+    const out = await request(server).post('/api/auth/logout').set('Cookie', cookie).expect(204);
+    const cleared = ([] as string[]).concat(out.headers['set-cookie'] ?? []).find((c) => c.startsWith('akykds_session='));
+    expect(cleared).toMatch(/Expires=Thu, 01 Jan 1970/);
+  });
+
   it('rate-limits repeated login attempts', async () => {
     const server = app.getHttpServer();
     const statuses: number[] = [];

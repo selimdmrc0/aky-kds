@@ -5,11 +5,12 @@
 """
 from __future__ import annotations
 
+import hmac
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 
 from src.config import ARTIFACTS
 from src.features import DERIVED, FEATURE_BY_CODE
@@ -57,7 +58,20 @@ def health(request: Request):
     return HealthResponse(status="ok", model_version=pred.model_version)
 
 
-@app.post("/v1/predict", response_model=PredictResponse)
+def require_service_key(x_service_key: str | None = Header(default=None)) -> None:
+    """MODEL_SERVICE_KEY tanımlıysa tahmin ucu yalnızca bu anahtarı gönderen backend'e açıktır.
+
+    Tanımlı değilse (yerel geliştirme) kontrol yapılmaz. Sağlık ve katalog uçları açıktır;
+    tahlil değeri yalnızca /v1/predict'e gider.
+    """
+    expected = os.environ.get("MODEL_SERVICE_KEY", "")
+    if not expected:
+        return
+    if not x_service_key or not hmac.compare_digest(x_service_key.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Geçersiz veya eksik servis anahtarı.")
+
+
+@app.post("/v1/predict", response_model=PredictResponse, dependencies=[Depends(require_service_key)])
 def predict(req: PredictRequest, request: Request):
     pred = _get_predictor(request)
     try:

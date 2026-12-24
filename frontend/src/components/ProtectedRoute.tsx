@@ -1,4 +1,5 @@
 import React from 'react';
+import { Spinner } from 'react-bootstrap';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Role } from '../types/api';
@@ -9,9 +10,17 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
-  const { user, token } = useAuth();
+  const { user, loading } = useAuth();
 
-  if (!token || !user) {
+  if (loading) {
+    return (
+      <div className="text-center text-muted py-5">
+        <Spinner animation="border" size="sm" /> Oturum kontrol ediliyor…
+      </div>
+    );
+  }
+
+  if (!user) {
     return <Navigate to="/giris" replace />;
   }
 

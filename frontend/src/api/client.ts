@@ -15,31 +15,17 @@ import {
   Specialty,
 } from '../types/api';
 
-const TOKEN_KEY = 'akykds_token';
-const USER_KEY = 'akykds_user';
+// Oturum belirteci tarayıcıda JavaScript'in erişemediği httpOnly çerezde tutulur
+// (backend /auth/login ayarlar, /auth/logout siler). Burada belirteç saklanmaz.
 
-export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function getStoredUser(): AuthUser | null {
-  const raw = localStorage.getItem(USER_KEY);
-  if (!raw) return null;
+/** Eski sürümlerin localStorage'a yazdığı belirteci temizler (bir kez, açılışta). */
+export function clearLegacyStoredSession(): void {
   try {
-    return JSON.parse(raw) as AuthUser;
+    localStorage.removeItem('akykds_token');
+    localStorage.removeItem('akykds_user');
   } catch {
-    return null;
+    /* depolama kapalıysa yok say */
   }
-}
-
-export function setAuthSession(token: string, user: AuthUser): void {
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
-}
-
-export function clearAuthSession(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
 }
 
 /** Oturum süresi dolunca (401) çağrılacak dinleyici; AuthProvider bunu kaydeder. */
@@ -57,23 +43,19 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
-  }
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
   }
 
   const res = await fetch(`/api${path}`, {
     ...init,
     headers,
+    credentials: 'same-origin', // httpOnly oturum çerezi
   });
 
-  // Giriş isteğindeki 401 "yanlış parola" demektir; oturum sonlandırılmaz.
-  if (res.status === 401 && path !== '/auth/login') {
-    clearAuthSession();
+  // Giriş isteğindeki 401 "yanlış parola", açılıştaki /auth/me 401'i "oturum yok" demektir.
+  if (res.status === 401 && path !== '/auth/login' && path !== '/auth/me') {
     unauthorizedHandler?.();
   }
 
@@ -108,6 +90,7 @@ export const api = {
     }),
 
   me: () => request<AuthUser>('/auth/me'),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
 
   getSpecialties: () => request<Specialty[]>('/catalog/specialties'),
 
