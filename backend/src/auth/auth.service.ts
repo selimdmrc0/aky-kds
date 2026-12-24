@@ -37,8 +37,10 @@ export class AuthService {
       ipAddress: ipAddress ?? null,
     });
 
+    const { exp } = this.jwtService.decode(accessToken) as { exp?: number };
     return {
       accessToken,
+      expiresInMs: exp ? exp * 1000 - Date.now() : undefined,
       user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role },
     };
   }

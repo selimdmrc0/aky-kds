@@ -1,7 +1,9 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
+import { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { readCookie, SESSION_COOKIE } from './session-cookie';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from './current-user.decorator';
 
@@ -12,7 +14,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly prisma: PrismaService,
   ) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      // Tarayıcı: httpOnly oturum çerezi. API istemcileri/testler: Authorization: Bearer.
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        (req: Request) => readCookie(req, SESSION_COOKIE),
+        ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ]),
       ignoreExpiration: false,
       secretOrKey: config.getOrThrow<string>('JWT_SECRET'),
     });

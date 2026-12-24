@@ -132,7 +132,7 @@ export class CasesService {
     }
 
     const enrichedResults = labCase.results.map((r) => {
-      const range = pickReferenceRange(r.labTest.referenceRanges, labCase.patient.sex);
+      const range = pickReferenceRange(r.labTest.referenceRanges, labCase.patient.sex, labCase.ageAtCase);
       return {
         id: r.id,
         value: r.value,
@@ -323,7 +323,7 @@ export class CasesService {
 
       const resultsData = Object.entries(labValues).map(([code, value]) => {
         const lt = testByCode.get(code)!;
-        const rng = pickReferenceRange(lt.referenceRanges, dto.sex);
+        const rng = pickReferenceRange(lt.referenceRanges, dto.sex, ageAtCase);
         return {
           labTestId: lt.id,
           value,

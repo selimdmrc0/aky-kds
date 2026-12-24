@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { Request } from 'express';
@@ -8,6 +9,9 @@ import { RolesGuard } from '../auth/roles.guard';
 import { CaseIdPipe } from '../common/case-id.pipe';
 import { PredictionsService } from './predictions.service';
 
+@ApiTags('Model tahmini')
+@ApiCookieAuth()
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.PHYSICIAN, Role.ADMIN)
 @Controller('cases')

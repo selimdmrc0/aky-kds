@@ -118,9 +118,12 @@ export class AuditService {
     return { valid: true, totalLogs: rows.length, brokenAtId: null };
   }
 
-  async listLogs(limit = 100, action?: string) {
+  async listLogs(limit = 100, action?: string, window?: { gte?: Date; lte?: Date }) {
     const rows = await this.prisma.auditLog.findMany({
-      where: action ? { action } : undefined,
+      where: {
+        ...(action ? { action } : {}),
+        ...(window ? { createdAt: window } : {}),
+      },
       orderBy: { id: 'desc' },
       take: Math.min(Math.max(limit, 1), 500),
       include: { actor: { select: { id: true, fullName: true, email: true, role: true } } },

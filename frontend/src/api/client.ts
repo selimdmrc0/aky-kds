@@ -1,4 +1,5 @@
 import {
+  AdminDecisionDto,
   AdminStatsDto,
   AuditLogDto,
   AuditVerifyResultDto,
@@ -15,31 +16,17 @@ import {
   Specialty,
 } from '../types/api';
 
-const TOKEN_KEY = 'akykds_token';
-const USER_KEY = 'akykds_user';
+// Oturum belirteci tarayıcıda JavaScript'in erişemediği httpOnly çerezde tutulur
+// (backend /auth/login ayarlar, /auth/logout siler). Burada belirteç saklanmaz.
 
-export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function getStoredUser(): AuthUser | null {
-  const raw = localStorage.getItem(USER_KEY);
-  if (!raw) return null;
+/** Eski sürümlerin localStorage'a yazdığı belirteci temizler (bir kez, açılışta). */
+export function clearLegacyStoredSession(): void {
   try {
-    return JSON.parse(raw) as AuthUser;
+    localStorage.removeItem('akykds_token');
+    localStorage.removeItem('akykds_user');
   } catch {
-    return null;
+    /* depolama kapalıysa yok say */
   }
-}
-
-export function setAuthSession(token: string, user: AuthUser): void {
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
-}
-
-export function clearAuthSession(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
 }
 
 /** Oturum süresi dolunca (401) çağrılacak dinleyici; AuthProvider bunu kaydeder. */
@@ -57,23 +44,19 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
-  }
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
   }
 
   const res = await fetch(`/api${path}`, {
     ...init,
     headers,
+    credentials: 'same-origin', // httpOnly oturum çerezi
   });
 
   // Giriş isteğindeki 401 "yanlış parola" demektir; oturum sonlandırılmaz.
   if (res.status === 401 && path !== '/auth/login') {
-    clearAuthSession();
     unauthorizedHandler?.();
   }
 
@@ -100,6 +83,19 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+/** Yönetici raporları için tarih aralığı (YYYY-AA-GG, iki uç dahil). */
+export interface DateRange {
+  from?: string;
+  to?: string;
+}
+
+function rangeQuery(range?: DateRange): string {
+  const q = new URLSearchParams();
+  if (range?.from) q.set('from', range.from);
+  if (range?.to) q.set('to', range.to);
+  return q.toString() ? `?${q.toString()}` : '';
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>('/auth/login', {
@@ -108,6 +104,9 @@ export const api = {
     }),
 
   me: () => request<AuthUser>('/auth/me'),
+  /** Oturum yoksa { user: null } (401 değil) */
+  session: () => request<{ user: AuthUser | null }>('/auth/session'),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
 
   getSpecialties: () => request<Specialty[]>('/catalog/specialties'),
 
@@ -170,12 +169,20 @@ export const api = {
 
   getPhysicians: () => request<PhysicianRef[]>('/admin/physicians'),
 
-  getAdminStats: () => request<AdminStatsDto>('/admin/stats'),
+  getAdminStats: (range?: DateRange) => request<AdminStatsDto>(`/admin/stats${rangeQuery(range)}`),
 
-  getAuditLogs: (params?: { limit?: number; action?: string }) => {
+  getAdminDecisions: (range?: DateRange) =>
+    request<AdminDecisionDto[]>(`/admin/decisions${rangeQuery(range)}`),
+
+  /** CSV indirme adresi (oturum çerezi aynı siteden otomatik gönderilir). */
+  decisionsExportUrl: (range?: DateRange) => `/api/admin/decisions/export${rangeQuery(range)}`,
+
+  getAuditLogs: (params?: { limit?: number; action?: string } & DateRange) => {
     const q = new URLSearchParams();
     if (params?.limit) q.set('limit', String(params.limit));
     if (params?.action) q.set('action', params.action);
+    if (params?.from) q.set('from', params.from);
+    if (params?.to) q.set('to', params.to);
     const suffix = q.toString() ? `?${q.toString()}` : '';
     return request<AuditLogDto[]>(`/admin/audit-logs${suffix}`);
   },

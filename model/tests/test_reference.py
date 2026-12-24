@@ -69,3 +69,21 @@ def test_flag_frame_matches_scalar():
     assert f["hgb"].iloc[1] == NORMAL
     assert pd.isna(f["hgb"].iloc[2])
 
+
+
+def test_age_specific_range_is_preferred_when_age_known():
+    # BUN: genel 7-20, 60 yaş ve üstü 8-23 mg/dL
+    assert get_range("bun", "M")["high"] == 20.0
+    assert get_range("bun", "M", 45)["high"] == 20.0
+    assert get_range("bun", "F", 60)["high"] == 23.0
+    assert get_range("bun", "F", 75)["low"] == 8.0
+    assert flag_value("bun", 22.0, "M", 45) == HIGH
+    assert flag_value("bun", 22.0, "M", 70) == NORMAL
+    # Yaş verilmezse (eğitim verisi) yalnızca genel aralık kullanılır
+    assert flag_value("bun", 22.0, "M") == HIGH
+
+
+def test_age_specific_rows_do_not_change_sex_specific_selection():
+    assert get_range("hgb", "F", 70)["low"] == 12.0
+    assert get_range("hgb", "M", 70)["low"] == 13.5
+    assert check({"bun": 22.0}, "M", age=70)["flags"]["bun"] == NORMAL

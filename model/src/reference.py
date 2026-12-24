@@ -1,6 +1,7 @@
 """Referans aralığı kontrolü (kural tabanlı).
 
-Aralıklar `reference_ranges.csv` dosyasındadır (yetişkin, konvansiyonel birim,
+Aralıklar `reference_ranges.csv` dosyasındadır (yetişkin, konvansiyonel birim; age_min/age_max
+ile yaşa özel satırlar eklenebilir,
 genel klinik laboratuvar değerleri). Laboratuvardan laboratuvara değişir; gerçek
 kullanımda kurumun kendi aralıkları kullanılmalıdır.
 
@@ -32,22 +33,39 @@ def load_ranges() -> pd.DataFrame:
     return df
 
 
-def get_range(code: str, sex: str) -> dict | None:
-    """sex: 'M' veya 'F'. Cinsiyete özel satır yoksa ortak satır döner."""
+def _age_ok(row, age: float | None) -> bool:
+    """Yaş sınırı olmayan satır her yaşa uyar; yaş sınırlı satır yalnızca yaş biliniyor ve aralıktaysa."""
+    lo, hi = row["age_min"], row["age_max"]
+    if pd.isna(lo) and pd.isna(hi):
+        return True
+    if age is None:
+        return False
+    return (pd.isna(lo) or age >= lo) and (pd.isna(hi) or age <= hi)
+
+
+def get_range(code: str, sex: str, age: float | None = None) -> dict | None:
+    """sex: 'M' veya 'F'. En özel uyan satır seçilir: yaşa özel satır cinsiyete özel satırdan,
+    o da ortak satırdan önce gelir. Yaş verilmezse (ör. eğitim verisi) yalnızca genel satırlar kullanılır."""
     r = load_ranges()
-    rows = r[r["code"] == code]
-    if rows.empty:
+    rows = r[(r["code"] == code) & ((r["sex"] == sex) | (r["sex"] == ""))]
+    best, best_score = None, -1
+    for _, row in rows.iterrows():
+        if not _age_ok(row, age):
+            continue
+        has_age = not (pd.isna(row["age_min"]) and pd.isna(row["age_max"]))
+        score = (2 if has_age else 0) + (1 if row["sex"] == sex else 0)
+        if score > best_score:
+            best, best_score = row, score
+    if best is None:
         return None
-    specific = rows[rows["sex"] == sex]
-    row = (specific if not specific.empty else rows[rows["sex"] == ""]).iloc[0]
-    return {k: (None if pd.isna(row[k]) else float(row[k])) for k in ["low", "high", "critical_low", "critical_high"]}
+    return {k: (None if pd.isna(best[k]) else float(best[k])) for k in ["low", "high", "critical_low", "critical_high"]}
 
 
-def flag_value(code: str, value: float | None, sex: str) -> str | None:
+def flag_value(code: str, value: float | None, sex: str, age: float | None = None) -> str | None:
     """Tek değer için bayrak. Değer yoksa veya aralık tanımsızsa None."""
     if value is None or (isinstance(value, float) and np.isnan(value)):
         return None
-    rng = get_range(code, sex)
+    rng = get_range(code, sex, age)
     if rng is None:
         return None
     if rng["critical_low"] is not None and value < rng["critical_low"]:
@@ -61,9 +79,11 @@ def flag_value(code: str, value: float | None, sex: str) -> str | None:
     return NORMAL
 
 
-def check(values: dict[str, float], sex: str, required: list[str] = REQUIRED_CORE) -> dict:
-    """Bir kişinin tahlilleri için kural tabanlı kontrol (servis sözleşmesindeki `rule_check`)."""
-    flags = {c: flag_value(c, v, sex) for c, v in values.items()}
+def check(values: dict[str, float], sex: str, required: list[str] = REQUIRED_CORE,
+          age: float | None = None) -> dict:
+    """Bir kişinin tahlilleri için kural tabanlı kontrol (servis sözleşmesindeki `rule_check`).
+    Yaş verilirse yaşa özel referans aralıkları kullanılır."""
+    flags = {c: flag_value(c, v, sex, age) for c, v in values.items()}
     flags = {c: f for c, f in flags.items() if f is not None}
     missing = [c for c in required if c not in flags]
     abnormal = [c for c, f in flags.items() if f in ABNORMAL_FLAGS]

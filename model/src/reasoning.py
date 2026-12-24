@@ -64,6 +64,7 @@ def format_feature_reason(
     specialty_code: str,
     sex: str,
     rank: int,
+    age: float | None = None,
 ) -> str:
     target = _target_phrase(specialty_code)
     tail = f"{target} {_rank_phrase(rank)}."
@@ -82,8 +83,8 @@ def format_feature_reason(
 
     name_tr, unit = meta
     val_str = f"{fmt_tr(val)} {unit}".strip()
-    flag = flag_value(feat, val, sex)
-    rng_str = format_range(get_range(feat, sex))
+    flag = flag_value(feat, val, sex, age)
+    rng_str = format_range(get_range(feat, sex, age))
     ref_part = f"; referans {rng_str}" if rng_str else ""
 
     status = {
@@ -102,6 +103,7 @@ def build_explanations(
     specialty_code: str,
     sex: str,
     top_k: int = 3,
+    age: float | None = None,
 ) -> list[dict]:
     """Önerilen (Top-1) sınıf için SHAP > 0 olan ilk `top_k` özelliği gerekçelendirir."""
     candidates: list[tuple[str, float, float]] = []
@@ -124,6 +126,6 @@ def build_explanations(
             "feature": feat,
             "value": round(val, 4),
             "shap": round(sv, 4),
-            "text": format_feature_reason(feat, val, specialty_code, sex, rank),
+            "text": format_feature_reason(feat, val, specialty_code, sex, rank, age),
         })
     return out

@@ -4,6 +4,7 @@ import { DecisionReason, DecisionType, Sex } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { setupSwagger } from '../src/swagger';
 
 describe('AKY-KDS Clinical API (e2e)', () => {
   let app: INestApplication;
@@ -50,6 +51,7 @@ describe('AKY-KDS Clinical API (e2e)', () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    setupSwagger(app);
     await app.init();
 
     prisma = app.get(PrismaService);
@@ -365,6 +367,79 @@ describe('AKY-KDS Clinical API (e2e)', () => {
     expect(res.body.cases.total).toBe(await prisma.labCase.count());
   });
 
+  it('filters admin stats, decisions and audit logs by date range', async () => {
+    const server = app.getHttpServer();
+    const auth = { Authorization: `Bearer ${adminToken}` };
+    const today = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+
+    const all = await request(server).get('/api/admin/stats').set(auth).expect(200);
+    const todayStats = await request(server).get(`/api/admin/stats?from=${today}&to=${today}`).set(auth).expect(200);
+    expect(todayStats.body.decisions.total).toBeGreaterThan(0);
+    expect(todayStats.body.decisions.total).toBeLessThanOrEqual(all.body.decisions.total);
+
+    const future = await request(server).get('/api/admin/stats?from=2099-01-01').set(auth).expect(200);
+    expect(future.body.cases.total).toBe(0);
+    expect(future.body.decisions.total).toBe(0);
+    expect(future.body.physicians.every((p: { totalDecisions: number }) => p.totalDecisions === 0)).toBe(true);
+
+    const decisions = await request(server).get(`/api/admin/decisions?from=${today}`).set(auth).expect(200);
+    expect(decisions.body.length).toBe(todayStats.body.decisions.total);
+    const d = decisions.body[0];
+    expect(d).toHaveProperty('ageAtCase');
+    expect(d).toHaveProperty('modelTop1');
+    expect(JSON.stringify(d)).not.toMatch(/protocolNo|phone|birthYear|note/);
+
+    await request(server).get('/api/admin/decisions?from=2099-01-01').set(auth).expect(200).expect([]);
+    const logs = await request(server).get('/api/admin/audit-logs?to=2000-01-01').set(auth).expect(200);
+    expect(logs.body).toEqual([]);
+
+    await request(server).get('/api/admin/stats?from=2026-12-31&to=2026-12-01').set(auth).expect(400);
+    await request(server).get('/api/admin/stats?from=2026-02-31').set(auth).expect(400);
+    await request(server).get('/api/admin/stats?from=31.12.2026').set(auth).expect(400);
+  });
+
+  it('exports decisions as CSV without patient identifiers and records it in the audit log', async () => {
+    const server = app.getHttpServer();
+    await request(server)
+      .get('/api/admin/decisions/export')
+      .set('Authorization', `Bearer ${physicianToken}`)
+      .expect(403);
+
+    const res = await request(server)
+      .get('/api/admin/decisions/export?from=2026-01-01')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="kararlar_2026-01-01_bugun.csv"/);
+    const text: string = res.text;
+    expect(text.charCodeAt(0)).toBe(0xfeff);
+    const lines = text.replace(/^\uFEFF/, '').trim().split('\r\n');
+    expect(lines[0].split(';')).toEqual([
+      'karar_id', 'karar_tarihi_tr', 'vaka_id', 'hasta_yasi', 'hasta_cinsiyeti', 'karar_turu', 'secilen_bolum',
+      'secilen_sira', 'model_onerisi_1', 'model_olasiligi_1', 'tahmin_durumu', 'model_surumu', 'gerekce',
+      'karar_suresi_sn', 'hekim',
+    ]);
+    expect(lines.length).toBeGreaterThan(1);
+
+    const patients = await prisma.patient.findMany({ select: { protocolNo: true, phoneMasked: true } });
+    for (const p of patients) {
+      expect(text).not.toContain(p.protocolNo);
+      if (p.phoneMasked) expect(text).not.toContain(p.phoneMasked);
+    }
+
+    const last = await prisma.auditLog.findFirst({ where: { action: 'DECISIONS_EXPORTED' }, orderBy: { id: 'desc' } });
+    expect(last?.payload).toMatchObject({ rows: lines.length - 1 });
+  });
+
+  it('serves the OpenAPI document with every route', async () => {
+    const res = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+    const paths = Object.keys(res.body.paths);
+    for (const p of ['/api/auth/login', '/api/auth/logout', '/api/cases', '/api/admin/decisions/export', '/api/public/evaluate']) {
+      expect(paths).toContain(p);
+    }
+    await request(app.getHttpServer()).get('/api/docs').expect(200);
+  });
+
   it('paginates the case list', async () => {
     const server = app.getHttpServer();
     const p1 = await request(server)
@@ -415,6 +490,34 @@ describe('AKY-KDS Clinical API (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect(verifyRes.body.valid).toBe(true);
+  });
+
+  it('keeps the session in an httpOnly cookie and clears it on logout', async () => {
+    const server = app.getHttpServer();
+    const login = await request(server)
+      .post('/api/auth/login')
+      .send({ email: 'hekim@akykds.local', password: 'Hekim123!' })
+      .expect(201);
+    const setCookie = ([] as string[]).concat(login.headers['set-cookie'] ?? []);
+    const session = setCookie.find((c) => c.startsWith('akykds_session='));
+    expect(session).toBeDefined();
+    expect(session).toMatch(/HttpOnly/i);
+    expect(session).toMatch(/SameSite=Strict/i);
+    expect(session).toMatch(/Path=\/api/);
+    const cookie = session!.split(';')[0];
+
+    const noSession = await request(server).get('/api/auth/session').expect(200);
+    expect(noSession.body).toEqual({ user: null });
+    const withSession = await request(server).get('/api/auth/session').set('Cookie', cookie).expect(200);
+    expect(withSession.body.user.email).toBe('hekim@akykds.local');
+    const me = await request(server).get('/api/auth/me').set('Cookie', cookie).expect(200);
+    expect(me.body.email).toBe('hekim@akykds.local');
+    await request(server).get('/api/cases').set('Cookie', cookie).expect(200);
+    await request(server).get('/api/auth/me').set('Cookie', 'akykds_session=bozuk').expect(401);
+
+    const out = await request(server).post('/api/auth/logout').set('Cookie', cookie).expect(204);
+    const cleared = ([] as string[]).concat(out.headers['set-cookie'] ?? []).find((c) => c.startsWith('akykds_session='));
+    expect(cleared).toMatch(/Expires=Thu, 01 Jan 1970/);
   });
 
   it('rate-limits repeated login attempts', async () => {
