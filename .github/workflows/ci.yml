@@ -76,3 +76,54 @@ jobs:
       # Eğitilmiş model dosyaları repoda olmadığı için servis testleri otomatik atlanır;
       # kural katmanı, etiketler, metrikler ve sürüm kontrolü test edilir.
       - run: python -m pytest -q
+
+  e2e:
+    name: Uçtan uca (tarayıcı) senaryolar
+    runs-on: ubuntu-latest
+    # Gerçek model dosyaları repoda olmadığı için sahte model servisiyle çalışır (e2e/fake-model.mjs).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: akykds
+          POSTGRES_PASSWORD: akykds_dev
+          POSTGRES_DB: akykds
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U akykds"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://akykds:akykds_dev@localhost:5432/akykds_e2e?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - name: Backend kurulum ve derleme
+        working-directory: backend
+        run: npm ci && npx prisma generate && npm run build
+      - name: Frontend kurulum
+        working-directory: frontend
+        run: npm ci
+      - name: Playwright kurulum
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Senaryoları çalıştır
+        working-directory: e2e
+        run: npx playwright test
+      - name: Hata olursa raporu sakla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-raporu
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
