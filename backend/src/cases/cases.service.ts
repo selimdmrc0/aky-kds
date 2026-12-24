@@ -4,6 +4,7 @@ import { AuthUser } from '../auth/current-user.decorator';
 import { assertCaseAccess } from '../common/case-access.util';
 import { AuditService } from '../audit/audit.service';
 import { computeEgfrCkdEpi2021, evaluateLabFlag, pickReferenceRange, RangeEntry } from '../common/reference.util';
+import { toStandard } from '../common/units.util';
 import { PredictionsService } from '../predictions/predictions.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCaseDto } from './dto/create-case.dto';
@@ -136,6 +137,7 @@ export class CasesService {
         id: r.id,
         value: r.value,
         unit: r.unit,
+        originalValue: r.originalValue,
         flag: r.flag,
         labTest: {
           id: r.labTest.id,
@@ -219,7 +221,8 @@ export class CasesService {
     const testByCode = new Map(allTests.map((t) => [t.code, t]));
 
     const seen = new Set<string>();
-    const labValues: Record<string, number> = {};
+    const labValues: Record<string, number> = {}; // standart birimde
+    const labInputs: Record<string, { unit: string; originalValue: number | null }> = {};
     for (const item of dto.labs) {
       const code = item.code.trim();
       if (!testByCode.has(code)) {
@@ -231,8 +234,13 @@ export class CasesService {
       if (!Number.isFinite(item.value)) {
         throw new BadRequestException(`Geçersiz sayısal değer: ${code}`);
       }
+      const conv = toStandard(code, item.value, item.unit);
+      if (!conv) {
+        throw new BadRequestException(`'${code}' için tanımsız birim: ${item.unit}`);
+      }
       seen.add(code);
-      labValues[code] = item.value;
+      labValues[code] = conv.value;
+      labInputs[code] = { unit: conv.unit, originalValue: conv.converted ? item.value : null };
     }
 
     const ageAtCase = new Date().getFullYear() - dto.birthYear;
@@ -263,6 +271,7 @@ export class CasesService {
         dto,
         protocolNo,
         labValues,
+        labInputs,
         testByCode,
         ageAtCase,
         assignedPhysicianId,
@@ -294,6 +303,7 @@ export class CasesService {
     dto: CreateCaseDto,
     protocolNo: string,
     labValues: Record<string, number>,
+    labInputs: Record<string, { unit: string; originalValue: number | null }>,
     testByCode: Map<string, { id: number; unit: string; referenceRanges: RangeEntry[] }>,
     ageAtCase: number,
     assignedPhysicianId: string | null,
@@ -317,7 +327,8 @@ export class CasesService {
         return {
           labTestId: lt.id,
           value,
-          unit: lt.unit,
+          unit: labInputs[code]?.unit ?? lt.unit,
+          originalValue: labInputs[code]?.originalValue ?? null,
           flag: evaluateLabFlag(value, rng),
         };
       });

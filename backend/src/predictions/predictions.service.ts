@@ -67,8 +67,8 @@ export class PredictionsService {
       sex: labCase.patient.sex,
       labs: labCase.results.map((r) => ({
         code: r.labTest.code,
-        value: r.value,
-        unit: r.unit,
+        value: r.value, // her zaman standart birimde saklanır
+        unit: r.labTest.unit,
       })),
     };
 

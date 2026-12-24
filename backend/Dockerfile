@@ -11,6 +11,8 @@ RUN npm ci
 COPY backend/ ./
 # seed, referans aralıklarını model klasöründeki CSV'den okur
 COPY model/src/reference_ranges.csv /app/model/src/reference_ranges.csv
+# birim dönüşüm tablosu (çalışma anında da okunur)
+COPY model/src/unit_conversions.csv /app/model/src/unit_conversions.csv
 RUN npx prisma generate && npm run build
 
 EXPOSE 3000
