@@ -19,6 +19,23 @@ describe('reference.util', () => {
     expect(pickReferenceRange(ranges, Sex.FEMALE)?.low).toBe(12.0);
   });
 
+  it('prefers an age-specific range when age fits, otherwise falls back to the general range', () => {
+    const ranges = [
+      { sex: null, ageMin: null, ageMax: null, low: 7, high: 20 },
+      { sex: null, ageMin: 60, ageMax: null, low: 8, high: 23 },
+      { sex: Sex.FEMALE, ageMin: 18, ageMax: 30, low: 5, high: 18 },
+    ];
+    expect(pickReferenceRange(ranges, Sex.MALE, 45)?.high).toBe(20);
+    expect(pickReferenceRange(ranges, Sex.MALE, 60)?.high).toBe(23);
+    expect(pickReferenceRange(ranges, Sex.FEMALE, 72)?.high).toBe(23);
+    // Yaş + cinsiyete özel satır en özelidir
+    expect(pickReferenceRange(ranges, Sex.FEMALE, 25)?.high).toBe(18);
+    expect(pickReferenceRange(ranges, Sex.MALE, 25)?.high).toBe(20);
+    // Yaş bilinmiyorsa yaşa özel satırlar kullanılmaz
+    expect(pickReferenceRange(ranges, Sex.MALE)?.high).toBe(20);
+    expect(pickReferenceRange([{ sex: null, ageMin: 60, ageMax: null, low: 8, high: 23 }], Sex.MALE, 30)).toBeUndefined();
+  });
+
   it('evaluates NORMAL, LOW, HIGH, CRITICAL_LOW and CRITICAL_HIGH', () => {
     const rng = { low: 12.0, high: 16.0, criticalLow: 7.0, criticalHigh: 20.0 };
     expect(evaluateLabFlag(13.5, rng)).toBe(ResultFlag.NORMAL);
