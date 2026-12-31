@@ -14,7 +14,7 @@
 | `notifications` | Tanı/değer içermeyen nötr SMS simülasyonu | Karar sonrası otomatik üretilir |
 | `audit` | Kanonik JSON + SHA-256 hash zinciri, PostgreSQL `BEFORE UPDATE OR DELETE` tetikleyicisi | `AuditService.verifyChain()` |
 | `admin` | Vaka/karar metrikleri, otomasyon yanlılığı uyarısı (`>=5` karar ve `>%90` onay veya `<3 sn`) | `GET /api/admin/stats`, `GET /api/admin/decisions`, `GET /api/admin/decisions/export` (CSV), `GET /api/admin/audit-logs`, `GET /api/admin/audit-logs/verify` — hepsi `?from=YYYY-AA-GG&to=YYYY-AA-GG` alır |
-| `public` | Halka açık tahlil yükleme API'si (CSV / e-Nabız PDF okuma, ön değerlendirme) — **veritabanına yazmaz**, IP başına hız sınırı | `GET /api/public/lab-tests`, `POST /api/public/parse`, `POST /api/public/evaluate` |
+| `public` | Halka açık tahlil yükleme API'si (CSV / e-Nabız PDF okuma, ön değerlendirme, referans dışı değerlerin olası etkileri) — **veritabanına yazmaz**, IP başına hız sınırı | `GET /api/public/lab-tests`, `POST /api/public/parse`, `POST /api/public/evaluate` |
 
 ## Kurulum ve Çalıştırma
 

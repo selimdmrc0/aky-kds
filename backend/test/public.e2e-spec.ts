@@ -144,6 +144,32 @@ describe('Halka açık tahlil yükleme API (e2e)', () => {
     expect(await prisma.prediction.count()).toBe(before.predictions);
   });
 
+  it('lists every out-of-range value with its possible effects, even if it is not a model reason', async () => {
+    const tg = { code: 'tg', value: 1250, low: 0, high: 150, flag: 'CRITICAL_HIGH' };
+    modelResponse.rule_check = {
+      all_normal: false,
+      missing_required: [],
+      abnormal: [{ code: 'hgb', value: 9.2, low: 13.5, high: 17.5, flag: 'LOW' }, tg],
+      critical: [tg],
+    };
+    modelResponse.explanations = []; // model bu değerleri neden olarak göstermedi
+    const res = await request(app.getHttpServer())
+      .post('/api/public/evaluate')
+      .send({ age: 50, sex: 'MALE', consent: true, labs: [{ code: 'hgb', value: 9.2 }, { code: 'tg', value: 1250 }] })
+      .expect(200);
+
+    expect(res.body.explanations).toEqual([]);
+    expect(res.body.outOfRange).toHaveLength(2);
+    const [first, second] = res.body.outOfRange;
+    expect(first.critical).toBe(true);
+    expect(first.labs[0]).toMatchObject({ code: 'tg', value: 1250, unit: 'mg/dL', direction: 'HIGH', critical: true });
+    expect(first.text).toContain('karın ağrısı');
+    expect(second.critical).toBe(false);
+    expect(second.labs[0]).toMatchObject({ code: 'hgb', nameTr: 'Hemoglobin', value: 9.2, low: 13.5, high: 17.5, direction: 'LOW' });
+    expect(second.text).toContain('baş dönmesi');
+    expect(second.sources[0].url).toContain('medlineplus.gov');
+  });
+
   it('requires consent and valid input', async () => {
     const server = app.getHttpServer();
     const base = { age: 40, sex: 'FEMALE', labs: [{ code: 'hgb', value: 13 }] };
