@@ -9,6 +9,7 @@ import { CaseStatus, PredictionStatus, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../auth/current-user.decorator';
 import { assertCaseAccess } from '../common/case-access.util';
+import { modelServiceHeaders } from '../common/model-client.util';
 import { PrismaService } from '../prisma/prisma.service';
 
 interface FastApiPredictResponse {
@@ -77,7 +78,7 @@ export class PredictionsService {
     try {
       const res = await fetch(`${baseUrl}/v1/predict`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: modelServiceHeaders(this.config),
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(10000),
       });

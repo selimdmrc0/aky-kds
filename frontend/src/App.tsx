@@ -10,8 +10,9 @@ import { PhysicianCasesPage } from './pages/PhysicianCasesPage';
 import { PublicUploadPage } from './pages/PublicUploadPage';
 
 const HomeRedirect: React.FC = () => {
-  const { user, token } = useAuth();
-  if (!token || !user) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) {
     return <Navigate to="/giris" replace />;
   }
   return <Navigate to={user.role === 'ADMIN' ? '/yonetici' : '/hekim'} replace />;

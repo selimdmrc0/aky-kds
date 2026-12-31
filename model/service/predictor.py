@@ -140,10 +140,11 @@ class ModelPredictor:
         critical_alerts = [CriticalAlertItem(**a) for a in raw_alerts]
 
         sex_short = "F" if req.sex == "FEMALE" else "M"
-        rc = rule_check(resolved, sex_short)
+        # Kural katmanı yaşa özel referans aralıklarını kullanır (modelin girdi özellikleri değişmez).
+        rc = rule_check(resolved, sex_short, age=req.age)
 
         def _build_item(code: str) -> AbnormalItem:
-            rng = get_range(code, sex_short) or {}
+            rng = get_range(code, sex_short, req.age) or {}
             return AbnormalItem(
                 code=code,
                 value=float(resolved[code]),
@@ -181,7 +182,9 @@ class ModelPredictor:
             f: (None if pd.isna(X_row.iloc[0][f]) else float(X_row.iloc[0][f]))
             for f in self.features
         }
-        raw_reasons = build_explanations(self.features, row_vals, shap_vec, top1.specialty, sex_short, top_k=3)
+        raw_reasons = build_explanations(
+            self.features, row_vals, shap_vec, top1.specialty, sex_short, top_k=3, age=req.age
+        )
         explanations = [ExplanationItem(**r) for r in raw_reasons]
 
         return PredictResponse(

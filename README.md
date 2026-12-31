@@ -22,9 +22,10 @@ aky-kds/
 │   ├── src/                  # Veri hazırlama, eğitim, değerlendirme kodu
 │   └── service/              # FastAPI tahmin servisi (Aşama 3)
 ├── backend/                  # NestJS + Prisma (Aşama 4)
-│   └── prisma/schema.prisma  # Veritabanı şeması (taslak v1)
+│   └── prisma/schema.prisma  # Veritabanı şeması
 ├── frontend/                 # React: hekim paneli + tahlil yükleme sayfası (Aşama 4–5)
-└── docker-compose.yml        # Geliştirme için PostgreSQL
+├── e2e/                      # Tarayıcıda uçtan uca testler (Playwright, Aşama 5)
+└── docker-compose.yml        # Tüm sistem: PostgreSQL, model servisi, API, önyüz
 ```
 
 ## Teknolojiler
@@ -45,8 +46,8 @@ aky-kds/
 | 2 | 7 | Veri hazırlama, baseline (lojistik regresyon) | ✅ Tamamlandı |
 | 3 | 9 | XGBoost, kalibrasyon, SHAP, FastAPI servisi | ✅ Tamamlandı |
 | 4 | 11 | Backend, veritabanı, hekim paneli | ✅ Tamamlandı |
-| 5 | 13 | Tahlil yükleme modülü, entegrasyon, test | 🟡 Sıradaki |
-| 6 | 14 | Final değerlendirme ve gösterim | ⬜ |
+| 5 | 13 | Tahlil yükleme modülü, entegrasyon, test | ✅ Tamamlandı ([rapor](docs/ilerleme/hafta-13.md)) |
+| 6 | 14 | Final değerlendirme ve gösterim | 🟡 Sıradaki |
 
 ## Veri
 
@@ -60,10 +61,13 @@ Docker Desktop kuruluysa tüm sistem (PostgreSQL, model servisi, klinik API, ön
 docker compose up --build
 ```
 
-- Önyüz: http://localhost:5173 · API: http://localhost:3000/api · Model servisi: http://localhost:8000
+- Önyüz: http://localhost:5173 · API: http://localhost:3000/api · API belgesi: http://localhost:3000/api/docs · Model servisi: http://localhost:8000
+- Halka açık tahlil yükleme sayfası: http://localhost:5173/tahlil-yukle (giriş gerekmez; değerler kaydedilmez).
 - Eğitilmiş model dosyaları git'te yoktur; `model/artifacts/xgb_v2/` klasöründeki yerel dosyalar konteynere salt okunur bağlanır.
 - Veritabanı açılışta otomatik migrate edilir ve demo verisi yüklenir. Sıfırlamak için: `docker compose down -v`.
 - Yerelde 5432 portu doluysa: `DB_PORT=5434 docker compose up --build`.
+- Backend ile model servisi paylaşılan bir anahtarla konuşur (`MODEL_SERVICE_KEY`). Varsayılan değer yalnızca yerel deneme içindir; başka bir değer için: `MODEL_SERVICE_KEY=uzun-gizli-deger docker compose up --build`.
+- Aşama 5 güncellemesinden sonra oturum çerezde tutulduğu için bir kez yeniden giriş yapmanız gerekir.
 
 ## Geliştirme (hızlı başlangıç)
 
@@ -116,5 +120,15 @@ Demo giriş hesapları (`backend/prisma/seed.ts`):
 - Hekim 1: `hekim@akykds.local` / `Hekim123!`
 - Hekim 2: `hekim2@akykds.local` / `Hekim123!`
 - Yönetici: `yonetici@akykds.local` / `Admin123!`
+
+### 4. Testler
+
+```bash
+cd backend && npm test                 # API testleri (PostgreSQL açık olmalı)
+cd model && python -m pytest -q        # model servisi testleri
+cd e2e && npm install && npm test      # tarayıcıda 5 senaryo (önce: cd backend && npm run build)
+```
+
+Uçtan uca testler sahte model servisiyle ve ayrı bir veritabanında (`akykds_e2e`) çalışır; gerçek model dosyası gerekmez. Hepsi her PR'da GitHub'da otomatik çalışır.
 
 Ayrıntılar için [backend/README.md](backend/README.md) ve [frontend/README.md](frontend/README.md) dosyalarına bakın.

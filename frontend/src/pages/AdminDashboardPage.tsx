@@ -12,12 +12,31 @@ import {
   Table,
 } from 'react-bootstrap';
 import { api, ApiError } from '../api/client';
-import { AdminStatsDto, AuditLogDto, AuditVerifyResultDto, DecisionReason } from '../types/api';
-import { DECISION_REASON_LABEL, formatDateTime, formatPct } from '../utils/labels';
+import { AdminDecisionDto, AdminStatsDto, AuditLogDto, AuditVerifyResultDto, DecisionReason } from '../types/api';
+import {
+  DECISION_REASON_LABEL,
+  DECISION_TYPE_LABEL,
+  formatDateTime,
+  formatPct,
+  SEX_LABEL,
+} from '../utils/labels';
+
+/** Türkiye saatiyle YYYY-AA-GG */
+function dayString(d: Date): string {
+  return new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function daysAgo(n: number): string {
+  return dayString(new Date(Date.now() - n * 24 * 3600 * 1000));
+}
 
 export const AdminDashboardPage: React.FC = () => {
   const [stats, setStats] = useState<AdminStatsDto | null>(null);
+  const [decisions, setDecisions] = useState<AdminDecisionDto[]>([]);
   const [logs, setLogs] = useState<AuditLogDto[]>([]);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const rangeInvalid = Boolean(from && to && from > to);
   const [actionFilter, setActionFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
@@ -25,21 +44,32 @@ export const AdminDashboardPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
+    if (from && to && from > to) return;
+    const range = { from: from || undefined, to: to || undefined };
     setLoading(true);
     setError(null);
     try {
-      const [s, l] = await Promise.all([
-        api.getAdminStats(),
-        api.getAuditLogs({ limit: 100, action: actionFilter.trim() || undefined }),
+      const [s, d, l] = await Promise.all([
+        api.getAdminStats(range),
+        api.getAdminDecisions(range),
+        api.getAuditLogs({ limit: 100, action: actionFilter.trim() || undefined, ...range }),
       ]);
       setStats(s);
+      setDecisions(d);
       setLogs(l);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Yönetici verileri yüklenemedi.');
     } finally {
       setLoading(false);
     }
-  }, [actionFilter]);
+  }, [actionFilter, from, to]);
+
+  const setPreset = (f: string, t: string) => {
+    setFrom(f);
+    setTo(t);
+  };
+  const today = dayString(new Date());
+  const monthStart = `${today.slice(0, 8)}01`;
 
   useEffect(() => {
     void loadAll();
@@ -83,6 +113,50 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
+      <Card className="shadow-sm border-0 mb-3">
+        <Card.Body className="d-flex flex-wrap align-items-end gap-3">
+          <Form.Group controlId="rapor-baslangic">
+            <Form.Label className="small text-muted mb-1">Başlangıç</Form.Label>
+            <Form.Control type="date" size="sm" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+          </Form.Group>
+          <Form.Group controlId="rapor-bitis">
+            <Form.Label className="small text-muted mb-1">Bitiş</Form.Label>
+            <Form.Control type="date" size="sm" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          </Form.Group>
+          <div className="d-flex flex-wrap gap-1">
+            <Button size="sm" variant="outline-secondary" onClick={() => setPreset(today, today)}>
+              Bugün
+            </Button>
+            <Button size="sm" variant="outline-secondary" onClick={() => setPreset(daysAgo(6), today)}>
+              Son 7 gün
+            </Button>
+            <Button size="sm" variant="outline-secondary" onClick={() => setPreset(monthStart, today)}>
+              Bu ay
+            </Button>
+            <Button size="sm" variant="outline-secondary" onClick={() => setPreset('', '')}>
+              Tümü
+            </Button>
+          </div>
+          <div className="ms-auto text-end">
+            <Button
+              size="sm"
+              variant="success"
+              href={rangeInvalid ? undefined : api.decisionsExportUrl({ from: from || undefined, to: to || undefined })}
+              disabled={rangeInvalid}
+            >
+              Kararları CSV indir
+            </Button>
+            <div className="small text-muted mt-1">Hasta protokol no, doğum yılı, telefon ve hekim notu dosyaya girmez.</div>
+          </div>
+        </Card.Body>
+        <Card.Footer className="bg-white small text-muted">
+          {from || to
+            ? `Rapor dönemi: ${from || 'başlangıç'} – ${to || 'bugün'} (vakalar açılış, kararlar karar tarihine göre)`
+            : 'Rapor dönemi: tüm kayıtlar'}
+        </Card.Footer>
+      </Card>
+
+      {rangeInvalid && <Alert variant="warning">Başlangıç tarihi bitiş tarihinden sonra olamaz.</Alert>}
       {error && <Alert variant="danger">{error}</Alert>}
 
       {verifyResult && (
@@ -243,6 +317,56 @@ export const AdminDashboardPage: React.FC = () => {
           </>
         )
       )}
+
+      <Card className="shadow-sm border-0 mb-4">
+        <Card.Header className="bg-white fw-semibold">
+          Kararlar <span className="text-muted fw-normal small">({decisions.length}{decisions.length === 200 ? '+, en yeni 200' : ''})</span>
+        </Card.Header>
+        <Card.Body className="p-0">
+          {decisions.length === 0 ? (
+            <div className="text-muted small p-3">Bu dönemde karar yok.</div>
+          ) : (
+            <Table size="sm" responsive hover className="mb-0 align-middle">
+              <thead className="table-light">
+                <tr>
+                  <th>Tarih</th>
+                  <th>Hekim</th>
+                  <th>Hasta</th>
+                  <th>Model önerisi (1.)</th>
+                  <th>Karar</th>
+                  <th>Seçilen bölüm</th>
+                  <th>Gerekçe</th>
+                  <th>Süre</th>
+                </tr>
+              </thead>
+              <tbody>
+                {decisions.map((d) => (
+                  <tr key={d.id}>
+                    <td className="small">{formatDateTime(d.decidedAt)}</td>
+                    <td className="small">{d.physician.fullName}</td>
+                    <td className="small">
+                      {d.ageAtCase} yaş, {SEX_LABEL[d.sex].toLowerCase()}
+                    </td>
+                    <td className="small">
+                      {d.modelTop1 ? `${d.modelTop1.nameTr} (${formatPct(d.modelTop1.probability)})` : '-'}
+                    </td>
+                    <td>
+                      <Badge bg={d.type === 'APPROVE' ? 'success' : d.type === 'OVERRIDE' ? 'primary' : 'secondary'}>
+                        {DECISION_TYPE_LABEL[d.type]}
+                      </Badge>
+                    </td>
+                    <td className="small">{d.selectedSpecialty?.nameTr ?? '-'}</td>
+                    <td className="small">{d.reason ? DECISION_REASON_LABEL[d.reason] : '-'}</td>
+                    <td className="small">
+                      {d.timeToDecisionMs != null ? `${(d.timeToDecisionMs / 1000).toFixed(1)} sn` : '-'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Card.Body>
+      </Card>
 
       <Card className="shadow-sm border-0">
         <Card.Header className="bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">

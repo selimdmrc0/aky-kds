@@ -2,6 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { setupSwagger } from './swagger';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -27,9 +28,11 @@ async function bootstrap() {
     credentials: true,
   });
 
+  setupSwagger(app);
+
   const port = Number(config.get<string>('PORT', '3000'));
   await app.listen(port);
-  console.log(`AKY-KDS Backend çalışıyor: http://localhost:${port}/api`);
+  console.log(`AKY-KDS Backend çalışıyor: http://localhost:${port}/api (belgeler: /api/docs)`);
 }
 
 bootstrap();

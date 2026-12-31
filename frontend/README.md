@@ -1,6 +1,6 @@
 # Frontend (React + Bootstrap)
 
-> Aşama 4 (Hafta 11: hekim ve yönetici panelleri + `/tahlil-yukle` Yakında sayfası) tamamlanmıştır; `/tahlil-yukle` tam modülü Aşama 5 (Hafta 13) kapsamındadır.
+> Aşama 4 (Hafta 11) hekim ve yönetici panelleri, Aşama 5 (Hafta 13) `/tahlil-yukle` modülü, yönetici tarih filtresi ve CSV dışa aktarma. Oturum belirteci tarayıcıda saklanmaz (httpOnly çerez).
 
 ## Rotalar
 
@@ -9,8 +9,8 @@
 | `/giris` | Herkes | Hekim / yönetici JWT girişi ve hızlı sentetik demo hesapları |
 | `/hekim` | PHYSICIAN, ADMIN | Vaka kuyruğu, filtreler, "+ Yeni Sentetik Vaka Ekle" modalı ve tek tıkla tahmin |
 | `/hekim/vaka/:id` | PHYSICIAN, ADMIN | 3 modül: 1) Nesnel Veri Paneli · 2) Yapay Zeka & SHAP Paneli · 3) Hekim Onay & Nötr SMS Paneli |
-| `/yonetici` | ADMIN | KPI kartları, otomasyon yanlılığı izleme tablosu, gerekçe dağılımı, SHA-256 hash zinciri doğrulama ve denetim kayıtları |
-| `/tahlil-yukle` | Herkes | **Yakında (Aşama 5 / Hafta 13)** bilgilendirme sayfası |
+| `/yonetici` | ADMIN | Tarih aralığı seçimi, KPI kartları, otomasyon yanlılığı izleme tablosu, gerekçe dağılımı, karar listesi ve CSV indirme, SHA-256 hash zinciri doğrulama ve denetim kayıtları |
+| `/tahlil-yukle` | Herkes | Uyarı + onay, değer formu / CSV / e-Nabız PDF yükleme, okunan değerlerin onayı, ön değerlendirme sonucu (değerler kaydedilmez) |
 
 ## Tasarım Kuralları
 

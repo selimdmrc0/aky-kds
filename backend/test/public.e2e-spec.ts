@@ -11,13 +11,16 @@ describe('Halka açık tahlil yükleme API (e2e)', () => {
   let prisma: PrismaService;
   let originalFetch: typeof global.fetch;
   let lastModelBody: any = null;
+  let lastModelHeaders: Record<string, string> = {};
   let modelResponse: any;
   const fixture = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', name));
 
   beforeAll(async () => {
+    process.env.MODEL_SERVICE_KEY = 'test-servis-anahtari';
     originalFetch = global.fetch;
     global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
       lastModelBody = JSON.parse(String(init?.body));
+      lastModelHeaders = (init?.headers ?? {}) as Record<string, string>;
       return { ok: true, status: 200, json: async () => modelResponse };
     }) as unknown as typeof fetch;
 
@@ -30,6 +33,7 @@ describe('Halka açık tahlil yükleme API (e2e)', () => {
   });
 
   afterAll(async () => {
+    delete process.env.MODEL_SERVICE_KEY;
     global.fetch = originalFetch;
     await app.close();
   });
@@ -114,6 +118,9 @@ describe('Halka açık tahlil yükleme API (e2e)', () => {
         ],
       })
       .expect(200);
+
+    // Model servisine paylaşılan anahtar gönderilir
+    expect(lastModelHeaders['X-Service-Key']).toBe('test-servis-anahtari');
 
     // Modele standart birimde gider, eGFR kreatininden hesaplanır
     const sent = Object.fromEntries(lastModelBody.labs.map((l: any) => [l.code, l]));

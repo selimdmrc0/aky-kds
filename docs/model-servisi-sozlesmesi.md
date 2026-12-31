@@ -5,6 +5,8 @@
 
 ## `POST /v1/predict`
 
+Servis `MODEL_SERVICE_KEY` ortam değişkeniyle başlatıldıysa istek `X-Service-Key: <anahtar>` başlığını taşımalıdır (Aşama 5). Başlık yoksa veya yanlışsa yanıt `401` olur. Değişken boşsa (yalnızca yerel geliştirme) anahtar istenmez.
+
 ### İstek
 
 ```json
@@ -97,6 +99,7 @@ Eksik tahliller gönderilmez; XGBoost eksik değeri kendisi yönetir. `crea` gö
 
 | Kod | Durum |
 | --- | --- |
+| 401 | Servis anahtarı eksik veya yanlış (`MODEL_SERVICE_KEY` tanımlıyken) |
 | 422 | Geçersiz girdi (bilinmeyen kod, birim uyuşmazlığı, tekrarlanan kod, sayı dışı/`NaN` değer, boş `labs`) |
 | 503 | Model yüklenmedi |
 

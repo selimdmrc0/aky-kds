@@ -26,6 +26,9 @@ services:
   model:
     build: ./model
     container_name: akykds-model
+    environment:
+      # Backend ile model servisi arasındaki paylaşılan anahtar (aşağıdaki backend ile aynı olmalı)
+      MODEL_SERVICE_KEY: ${MODEL_SERVICE_KEY:-docker-yerel-model-anahtari-degistirin}
     volumes:
       - ./model/artifacts:/app/artifacts:ro
     ports:
@@ -44,6 +47,7 @@ services:
     environment:
       DATABASE_URL: postgresql://akykds:akykds_dev@db:5432/akykds?schema=public
       MODEL_SERVICE_URL: http://model:8000
+      MODEL_SERVICE_KEY: ${MODEL_SERVICE_KEY:-docker-yerel-model-anahtari-degistirin}
       JWT_SECRET: ${JWT_SECRET:-docker-yerel-gelistirme-anahtari-degistirin}
       JWT_EXPIRES_IN: 8h
       CORS_ORIGIN: http://localhost:5173

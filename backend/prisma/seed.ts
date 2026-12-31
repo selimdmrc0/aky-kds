@@ -88,6 +88,8 @@ const LAB_TESTS: Array<{ code: string; nameTr: string; unit: string }> = [
 interface CsvRangeRow {
   code: string;
   sex: Sex | null;
+  ageMin: number | null;
+  ageMax: number | null;
   low: number | null;
   high: number | null;
   criticalLow: number | null;
@@ -98,13 +100,27 @@ function parseReferenceRangesCsv(): CsvRangeRow[] {
   const csvPath = path.resolve(__dirname, '../../model/src/reference_ranges.csv');
   const lines = fs.readFileSync(csvPath, 'utf-8').trim().split(/\r?\n/);
   const rows: CsvRangeRow[] = [];
+  const header = lines[0].split(',').map((h) => h.trim());
+  const col = (name: string) => {
+    const idx = header.indexOf(name);
+    if (idx < 0) throw new Error(`reference_ranges.csv: "${name}" sütunu yok`);
+    return idx;
+  };
+  const [iCode, iSex, iAgeMin, iAgeMax, iLow, iHigh, iCl, iCh] = [
+    'code', 'sex', 'age_min', 'age_max', 'low', 'high', 'critical_low', 'critical_high',
+  ].map(col);
   for (let i = 1; i < lines.length; i += 1) {
-    const [code, sexRaw, low, high, critLow, critHigh] = lines[i].split(',');
+    const cells = lines[i].split(',');
+    const code = cells[iCode];
     if (!code) continue;
+    const sexRaw = cells[iSex];
+    const [low, high, critLow, critHigh] = [cells[iLow], cells[iHigh], cells[iCl], cells[iCh]];
     const toNum = (s?: string) => (s && s.trim() !== '' ? Number(s) : null);
     rows.push({
       code: code.trim(),
       sex: sexRaw === 'M' ? Sex.MALE : sexRaw === 'F' ? Sex.FEMALE : null,
+      ageMin: toNum(cells[iAgeMin]),
+      ageMax: toNum(cells[iAgeMax]),
       low: toNum(low),
       high: toNum(high),
       criticalLow: toNum(critLow),
@@ -259,12 +275,15 @@ async function main() {
       create: { code: lt.code, nameTr: lt.nameTr, unit: lt.unit, requiredCore: REQUIRED_CORE.has(lt.code) },
     });
     const rangesForTest = csvRanges.filter((r) => r.code === lt.code);
-    const existingCount = await prisma.referenceRange.count({ where: { labTestId: rec.id } });
-    if (existingCount === 0 && rangesForTest.length > 0) {
+    // Referans aralıkları her seed'de CSV ile eşitlenir (yeni yaşa özel satırlar mevcut veritabanına da gelir).
+    await prisma.referenceRange.deleteMany({ where: { labTestId: rec.id } });
+    if (rangesForTest.length > 0) {
       await prisma.referenceRange.createMany({
         data: rangesForTest.map((r) => ({
           labTestId: rec.id,
           sex: r.sex,
+          ageMin: r.ageMin,
+          ageMax: r.ageMax,
           low: r.low,
           high: r.high,
           criticalLow: r.criticalLow,
@@ -322,7 +341,7 @@ async function main() {
       .filter(([code]) => labMap.has(code))
       .map(([code, value]) => {
         const meta = labMap.get(code)!;
-        const rng = pickReferenceRange(meta.ranges, spec.sex);
+        const rng = pickReferenceRange(meta.ranges, spec.sex, ageAtCase);
         return {
           labTestId: meta.id,
           value,

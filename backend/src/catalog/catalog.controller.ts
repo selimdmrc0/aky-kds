@@ -1,8 +1,12 @@
+import { ApiBearerAuth, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { getUnitCatalog } from '../common/units.util';
 import { PrismaService } from '../prisma/prisma.service';
 
+@ApiTags('Katalog')
+@ApiCookieAuth()
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('catalog')
 export class CatalogController {

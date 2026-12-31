@@ -220,6 +220,23 @@ export interface AdminStatsDto {
   physicians: PhysicianStatDto[];
 }
 
+export interface AdminDecisionDto {
+  id: string;
+  caseId: string;
+  decidedAt: string;
+  ageAtCase: number;
+  sex: Sex;
+  type: DecisionType;
+  selectedSpecialty: { code: string; nameTr: string } | null;
+  selectedRank: number | null;
+  reason: DecisionReason | null;
+  timeToDecisionMs: number | null;
+  physician: { id: string; fullName: string };
+  predictionStatus: PredictionStatus | null;
+  modelVersion: string | null;
+  modelTop1: { code: string; nameTr: string; probability: number } | null;
+}
+
 export interface AuditLogDto {
   id: string;
   action: string;

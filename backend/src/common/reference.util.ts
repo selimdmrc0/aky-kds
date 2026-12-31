@@ -9,6 +9,8 @@ export interface RangeBounds {
 
 export interface RangeEntry extends RangeBounds {
   sex?: Sex | null;
+  ageMin?: number | null;
+  ageMax?: number | null;
 }
 
 /**
@@ -23,8 +25,29 @@ export function computeEgfrCkdEpi2021(crea: number, age: number, sex: Sex): numb
   return Number((isFemale ? base * 1.012 : base).toFixed(2));
 }
 
-export function pickReferenceRange<T extends RangeEntry>(ranges: T[], sex: Sex): T | undefined {
-  return ranges.find((r) => r.sex === sex) ?? ranges.find((r) => r.sex == null);
+/**
+ * En özel uyan referans aralığını seçer (`model/src/reference.py` get_range ile aynı kural):
+ * yaşa özel satır > cinsiyete özel satır > ortak satır. Yaşa özel satır yalnızca yaş biliniyor
+ * ve [ageMin, ageMax] içindeyse kullanılır; yoksa genel aralığa düşülür.
+ */
+export function pickReferenceRange<T extends RangeEntry>(ranges: T[], sex: Sex, age?: number | null): T | undefined {
+  let best: T | undefined;
+  let bestScore = -1;
+  for (const r of ranges) {
+    if (r.sex != null && r.sex !== sex) continue;
+    const hasAge = r.ageMin != null || r.ageMax != null;
+    if (hasAge) {
+      if (age == null) continue;
+      if (r.ageMin != null && age < r.ageMin) continue;
+      if (r.ageMax != null && age > r.ageMax) continue;
+    }
+    const score = (hasAge ? 2 : 0) + (r.sex === sex ? 1 : 0);
+    if (score > bestScore) {
+      best = r;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 export function evaluateLabFlag(value: number, range?: RangeBounds | null): ResultFlag {
