@@ -107,6 +107,14 @@ sequenceDiagram
 - Referans seçimi: yaşa özel satır (`age_min/age_max`) > cinsiyete özel satır > ortak satır. Yaş bilinmiyorsa veya aralık dışındaysa genel aralık kullanılır. Model eğitiminde kullanılan bayraklar yalnızca genel aralıklarla hesaplanır (model girdileri değişmez).
 - Birim: kullanıcı birimi seçer; backend standart birime çevirir. Vaka kaydında girilen birim ve değer de saklanır.
 
+## Referans dışı değerlerin olası etkileri
+
+- Halka açık sonuç ekranı, modelin ilk 3 nedeni arasında olmasa da **tüm** referans dışı değerleri olası etkileriyle listeler (`POST /api/public/evaluate` → `outOfRange`). Kritik değerler önce gelir.
+- Metinler sabittir: `backend/src/public/lab-effects.ts`. Yapay zekâ üretimi değildir; çalışma anında dışarıya istek gönderilmez. Düşük/yüksek/kritik ayrımı model servisinin `rule_check` sonucundan alınır.
+- Hafif ve kritik sapmanın metni ayrıdır; genelde belirti vermeyen sapmada bu açıkça yazılır. İlişkili tahliller (ör. hemoglobin, hematokrit) tek açıklamada toplanır.
+- Kaynak: MedlinePlus (her açıklamanın altında bağlantısı vardır). **Sınır:** Türkçe metinler hekim tarafından doğrulanmamıştır; genel bilgidir, tanı değildir.
+- `reference_ranges.csv` dosyasına yeni bir sınır eklenirse metni de yazılmalıdır; eksikse `backend/test/lab-effects.spec.ts` testi düşer.
+
 ## Testler
 
 | Katman | Komut | İçerik |

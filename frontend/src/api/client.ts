@@ -216,6 +216,23 @@ export interface PublicParseResult {
   sex: Sex | null;
 }
 
+/** Birlikte yorumlanan referans dışı tahliller ve olası etkileri */
+export interface PublicOutOfRangeGroup {
+  labs: {
+    code: string;
+    nameTr: string;
+    unit: string;
+    value: number | null;
+    low: number | null;
+    high: number | null;
+    direction: 'LOW' | 'HIGH';
+    critical: boolean;
+  }[];
+  critical: boolean;
+  text: string;
+  sources: { title: string; url: string }[];
+}
+
 export interface PublicEvaluateResult {
   modelVersion: string;
   top3: { rank: number; code: string; nameTr: string; isReferral: boolean; probability: number }[];
@@ -226,6 +243,8 @@ export interface PublicEvaluateResult {
   /** Yalnızca referans dışındaki tahliller için sade açıklamalar */
   explanations: string[];
   anyOutOfRange: boolean;
+  /** Tüm referans dışı değerler; kritik olanlar önce */
+  outOfRange: PublicOutOfRangeGroup[];
   missingRequired: string[];
   ageWarning: boolean;
   fewLabs: boolean;

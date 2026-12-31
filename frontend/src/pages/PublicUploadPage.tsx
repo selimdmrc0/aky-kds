@@ -21,6 +21,7 @@ import {
   publicApi,
 } from '../api/client';
 import { Sex } from '../types/api';
+import { OutOfRangeList } from '../components/OutOfRangeList';
 import { formatPct } from '../utils/labels';
 
 /**
@@ -307,15 +308,8 @@ export const PublicUploadPage: React.FC = () => {
                       olasılık tahminidir.
                     </div>
 
-                    {result.explanations.length > 0 ? (
-                      <>
-                        <h3 className="h6">Referans aralığı dışındaki değerleriniz</h3>
-                        <ul className="small">
-                          {result.explanations.map((t, i) => (
-                            <li key={i}>{t}</li>
-                          ))}
-                        </ul>
-                      </>
+                    {result.outOfRange.length > 0 ? (
+                      <OutOfRangeList groups={result.outOfRange} />
                     ) : (
                       !result.anyOutOfRange && (
                         <p className="small">Girdiğiniz değerlerin hepsi referans aralığında.</p>
@@ -327,9 +321,6 @@ export const PublicUploadPage: React.FC = () => {
                 <Alert variant="info" className="mt-3 mb-3">
                   Bu sonuç bir ön bilgidir. <strong>Kesin değerlendirme için hekiminize danışın.</strong>
                 </Alert>
-                {result.disclaimer && result.explanations.length > 0 && (
-                  <div className="text-muted small mb-3">{result.disclaimer}</div>
-                )}
 
                 <Button variant="outline-primary" onClick={resetAll}>
                   Yeni değerlendirme

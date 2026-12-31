@@ -6,6 +6,7 @@ import { getUnitCatalog, standardUnit, toStandard } from '../common/units.util';
 import { modelServiceHeaders } from '../common/model-client.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { EvaluateDto } from './dto/evaluate.dto';
+import { buildOutOfRange, RuleItem } from './lab-effects';
 import { extractPdfLines, parseEnabizLines, parseLabCsv, ParsedReport } from './lab-report.parser';
 
 interface ModelResponse {
@@ -14,8 +15,8 @@ interface ModelResponse {
   rule_check: {
     all_normal: boolean;
     missing_required: string[];
-    critical: Array<{ code: string; flag: string }>;
-    abnormal: Array<{ code: string; flag: string }>;
+    critical: RuleItem[];
+    abnormal: RuleItem[];
   };
   explanations: Array<{ rank: number; feature: string; text: string }>;
   disclaimer?: string;
@@ -92,7 +93,8 @@ export class PublicService {
   }
 
   async evaluate(dto: EvaluateDto) {
-    const known = new Set((await this.prisma.labTest.findMany({ select: { code: true } })).map((t) => t.code));
+    const tests = await this.prisma.labTest.findMany({ select: { code: true, nameTr: true, unit: true } });
+    const known = new Map(tests.map((t) => [t.code, t]));
     const labs: Array<{ code: string; value: number; unit: string }> = [];
     const seen = new Set<string>();
     for (const item of dto.labs) {
@@ -154,12 +156,14 @@ export class PublicService {
     return {
       modelVersion: data.model_version,
       top3,
-      // Kritik değer varsa yalnızca genel bir uyarı gösterilir (değer/tanı yazılmaz)
+      // Sayfanın üstündeki genel kritik uyarı için; değerler ve etkileri outOfRange içindedir
       hasCriticalValue: (data.rule_check?.critical?.length ?? 0) > 0,
       allNormalNoReferral,
       noReferralMostLikely: mostLikely?.code === 'NO_REFERRAL',
       explanations,
       anyOutOfRange: outOfRange.size > 0,
+      // Modelin nedenleri arasında olmasa da tüm referans dışı değerler, olası etkileriyle
+      outOfRange: buildOutOfRange(data.rule_check?.abnormal ?? [], data.rule_check?.critical ?? [], known),
       missingRequired: data.rule_check?.missing_required ?? [],
       ageWarning: dto.age < 20,
       fewLabs: (data.warnings ?? []).includes('few_labs'),

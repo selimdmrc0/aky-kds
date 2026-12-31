@@ -23,7 +23,14 @@ function ruleCheck(labs, sex) {
     if (value < r.crit[0] || value > r.crit[1]) critical.push(code);
     if (value < lo || value > hi) abnormal.push(code);
   }
-  return { all_normal: abnormal.length === 0, missing_required: [], abnormal, critical, flags: {} };
+  // Bayrak yönü gerçek servisteki gibidir: LOW/HIGH, kritikse CRITICAL_ önekiyle
+  const toItem = (code) => {
+    const { value } = labs.find((l) => l.code === code);
+    const [low, high] = RANGES[code][sex] ?? RANGES[code].all;
+    const flag = `${critical.includes(code) ? 'CRITICAL_' : ''}${value < low ? 'LOW' : 'HIGH'}`;
+    return { code, value, low, high, flag };
+  };
+  return { all_normal: abnormal.length === 0, missing_required: [], abnormal, critical, toItem };
 }
 
 function predict({ age, sex, labs }) {
@@ -56,8 +63,8 @@ function predict({ age, sex, labs }) {
     rule_check: {
       all_normal: rc.all_normal,
       missing_required: rc.missing_required,
-      abnormal: rc.abnormal.map((code) => ({ code, value: labs.find((l) => l.code === code).value, low: null, high: null, flag: 'LOW' })),
-      critical: rc.critical.map((code) => ({ code, value: labs.find((l) => l.code === code).value, low: null, high: null, flag: 'CRITICAL_LOW' })),
+      abnormal: rc.abnormal.map(rc.toItem),
+      critical: rc.critical.map(rc.toItem),
     },
     explanations,
     disclaimer: 'Sahte model (uçtan uca test).',
